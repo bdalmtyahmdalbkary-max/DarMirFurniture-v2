@@ -18,6 +18,10 @@ public class ProductService : IProductService
 
     public async Task<ProductFilterViewModel> GetFilteredProductsAsync(ProductFilterViewModel filter)
     {
+        // Defensive paging values: a manipulated query string must not break the page.
+        if (filter.Page < 1) filter.Page = 1;
+        if (filter.PageSize < 1 || filter.PageSize > 60) filter.PageSize = 12;
+
         var query = _context.Products
             .Include(p => p.Brand)
             .Include(p => p.Category)
@@ -69,6 +73,16 @@ public class ProductService : IProductService
         };
 
         filter.TotalCount = await query.CountAsync();
+
+        // Clamp the requested page to the available range so an out-of-range
+        // page never renders an empty grid with a wrong "showing 0" message.
+        var totalPages = filter.PageSize > 0
+            ? (int)Math.Ceiling(filter.TotalCount / (double)filter.PageSize)
+            : 1;
+        if (totalPages > 0 && filter.Page > totalPages)
+        {
+            filter.Page = totalPages;
+        }
 
         // Column-level projection with Select()
         filter.Products = await query
@@ -130,7 +144,10 @@ public class ProductService : IProductService
             IsFeatured = product.IsFeatured,
             IsNew = product.IsNew,
             StockQuantity = product.StockQuantity,
-            Images = product.ProductImages.OrderBy(i => i.DisplayOrder).ToList(),
+            Images = product.ProductImages
+                .OrderByDescending(i => i.IsPrimary)
+                .ThenBy(i => i.DisplayOrder)
+                .ToList(),
             Reviews = product.Reviews.OrderByDescending(r => r.CreatedAt).Select(r => new ReviewViewModel
             {
                 Id = r.Id,
@@ -278,28 +295,29 @@ public class ProductService : IProductService
         _context.Products.Add(product);
         await _context.SaveChangesAsync();
 
-        // Upload images
+        // Upload images: the first valid file becomes the primary image.
         if (model.Images != null)
         {
-            bool isFirst = true;
+            var isFirst = true;
+            var order = 0;
             foreach (var image in model.Images)
             {
-                if (_imageService.IsValidImage(image))
-                {
-                    var imageUrl = await _imageService.UploadImageAsync(image);
-                    _context.ProductImages.Add(new ProductImage
-                    {
-                        ProductId = product.Id,
-                        ImageUrl = imageUrl,
-                        IsPrimary = isFirst,
-                        DisplayOrder = isFirst ? 0 : 1
-                    });
-                    isFirst = false;
-                }
-            }
-        }
+                if (!_imageService.IsValidImage(image)) continue;
 
-        await _context.SaveChangesAsync();
+                var imageUrl = await _imageService.UploadImageAsync(image);
+                _context.ProductImages.Add(new ProductImage
+                {
+                    ProductId = product.Id,
+                    ImageUrl = imageUrl,
+                    AltText = product.Name,
+                    IsPrimary = isFirst,
+                    DisplayOrder = order++
+                });
+                isFirst = false;
+            }
+
+            await _context.SaveChangesAsync();
+        }
     }
 
     public async Task UpdateProductAsync(ProductViewModel model)
@@ -329,37 +347,63 @@ public class ProductService : IProductService
         product.IsNew = model.IsNew;
         product.UpdatedAt = DateTime.UtcNow;
 
-        // Upload new images if provided
+        // Append newly uploaded images.
         if (model.Images != null && model.Images.Any())
         {
+            var hasPrimary = product.ProductImages.Any(i => i.IsPrimary);
+            var nextOrder = product.ProductImages.Count == 0
+                ? 0
+                : product.ProductImages.Max(i => i.DisplayOrder) + 1;
+
             foreach (var image in model.Images)
             {
-                if (_imageService.IsValidImage(image))
+                if (!_imageService.IsValidImage(image)) continue;
+
+                var imageUrl = await _imageService.UploadImageAsync(image);
+                _context.ProductImages.Add(new ProductImage
                 {
-                    var imageUrl = await _imageService.UploadImageAsync(image);
-                    _context.ProductImages.Add(new ProductImage
-                    {
-                        ProductId = product.Id,
-                        ImageUrl = imageUrl,
-                        IsPrimary = false,
-                        DisplayOrder = 99
-                    });
-                }
+                    ProductId = product.Id,
+                    ImageUrl = imageUrl,
+                    AltText = product.Name,
+                    IsPrimary = !hasPrimary,
+                    DisplayOrder = nextOrder++
+                });
+                hasPrimary = true;
             }
         }
 
         await _context.SaveChangesAsync();
     }
 
-    public async Task DeleteProductAsync(int id)
+    /// <inheritdoc />
+    public async Task<OperationResult> DeleteProductAsync(int id)
     {
         var product = await _context.Products
             .Include(p => p.ProductImages)
             .FirstOrDefaultAsync(p => p.Id == id);
 
-        if (product == null) return;
+        if (product == null)
+        {
+            return OperationResult.Fail("المنتج غير موجود.");
+        }
 
-        // Delete physical image files
+        // Order history must never be destroyed, so a sold product cannot be
+        // deleted. It can be marked as unavailable instead.
+        var isOrdered = await _context.OrderItems.AnyAsync(oi => oi.ProductId == id);
+        if (isOrdered)
+        {
+            return OperationResult.Fail(
+                "لا يمكن حذف هذا المنتج لأنه مرتبط بطلبات سابقة. يمكنك تعطيل التوفر (Unavailable) بدلاً من الحذف.");
+        }
+
+        // Remove any references from active shopping carts first.
+        var cartItems = await _context.CartItems.Where(ci => ci.ProductId == id).ToListAsync();
+        if (cartItems.Count > 0)
+        {
+            _context.CartItems.RemoveRange(cartItems);
+        }
+
+        // Delete physical image files (rows cascade with the product).
         foreach (var image in product.ProductImages)
         {
             await _imageService.DeleteImageAsync(image.ImageUrl);
@@ -367,6 +411,43 @@ public class ProductService : IProductService
 
         _context.Products.Remove(product);
         await _context.SaveChangesAsync();
+
+        return OperationResult.Ok("تم حذف المنتج بنجاح.");
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult> DeleteProductImageAsync(int productId, int imageId)
+    {
+        var image = await _context.ProductImages
+            .FirstOrDefaultAsync(i => i.Id == imageId && i.ProductId == productId);
+
+        if (image == null)
+        {
+            return OperationResult.Fail("الصورة غير موجودة.");
+        }
+
+        var wasPrimary = image.IsPrimary;
+
+        await _imageService.DeleteImageAsync(image.ImageUrl);
+        _context.ProductImages.Remove(image);
+        await _context.SaveChangesAsync();
+
+        // Promote another image to primary so the product keeps a main photo.
+        if (wasPrimary)
+        {
+            var replacement = await _context.ProductImages
+                .Where(i => i.ProductId == productId)
+                .OrderBy(i => i.DisplayOrder)
+                .FirstOrDefaultAsync();
+
+            if (replacement != null)
+            {
+                replacement.IsPrimary = true;
+                await _context.SaveChangesAsync();
+            }
+        }
+
+        return OperationResult.Ok("تم حذف الصورة بنجاح.");
     }
 
     public async Task<int> GetTotalCountAsync()

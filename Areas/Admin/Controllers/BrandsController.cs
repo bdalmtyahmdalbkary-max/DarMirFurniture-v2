@@ -30,16 +30,23 @@ public class BrandsController : Controller
     {
         ViewBag.Title = "Create Brand";
         ViewData["PageTitle"] = "Create Brand";
-        return View(new Brand());
+        return View(new Brand { IsActive = true });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(Brand brand, IFormFile? logo)
     {
-        if (!ModelState.IsValid) return View(brand);
+        ValidateImage(logo);
 
-        if (logo != null && _imageService.IsValidImage(logo))
+        if (!ModelState.IsValid)
+        {
+            ViewBag.Title = "Create Brand";
+            ViewData["PageTitle"] = "Create Brand";
+            return View(brand);
+        }
+
+        if (logo != null && logo.Length > 0)
         {
             brand.LogoUrl = await _imageService.UploadImageAsync(logo, "brands");
         }
@@ -63,13 +70,24 @@ public class BrandsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(Brand brand, IFormFile? logo)
     {
-        if (!ModelState.IsValid) return View(brand);
+        ValidateImage(logo);
 
-        if (logo != null && _imageService.IsValidImage(logo))
+        if (!ModelState.IsValid)
         {
-            if (!string.IsNullOrEmpty(brand.LogoUrl))
-                await _imageService.DeleteImageAsync(brand.LogoUrl);
-            brand.LogoUrl = await _imageService.UploadImageAsync(logo, "brands");
+            ViewBag.Title = "Edit Brand";
+            ViewData["PageTitle"] = "Edit Brand";
+            return View(brand);
+        }
+
+        var existing = await _brandService.GetByIdAsync(brand.Id);
+        if (existing == null) return NotFound();
+
+        brand.CreatedAt = existing.CreatedAt;
+        brand.LogoUrl = existing.LogoUrl;
+
+        if (logo != null && logo.Length > 0)
+        {
+            brand.LogoUrl = await _imageService.ReplaceImageAsync(logo, existing.LogoUrl, "brands");
         }
 
         await _brandService.UpdateAsync(brand);
@@ -81,8 +99,29 @@ public class BrandsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
     {
+        var brand = await _brandService.GetByIdAsync(id);
+        if (brand == null)
+        {
+            TempData["Error"] = "العلامة التجارية غير موجودة.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        await _imageService.DeleteImageAsync(brand.LogoUrl);
         await _brandService.DeleteAsync(id);
-        TempData["Success"] = "تم حذف العلامة التجارية بنجاح";
+
+        TempData["Success"] = "تم حذف العلامة التجارية بنجاح. المنتجات المرتبطة أصبحت بدون علامة.";
         return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Surfaces upload problems instead of silently ignoring the file.</summary>
+    private void ValidateImage(IFormFile? logo)
+    {
+        if (logo == null || logo.Length == 0) return;
+
+        var error = _imageService.GetValidationError(logo);
+        if (error != null)
+        {
+            ModelState.AddModelError("logo", error);
+        }
     }
 }

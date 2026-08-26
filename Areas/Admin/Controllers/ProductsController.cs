@@ -1,4 +1,3 @@
-using DarMirFurniture.Models;
 using DarMirFurniture.Services;
 using DarMirFurniture.ViewModels;
 using Microsoft.AspNetCore.Authorization;
@@ -16,7 +15,11 @@ public class ProductsController : Controller
     private readonly IBrandService _brandService;
     private readonly IImageService _imageService;
 
-    public ProductsController(IProductService productService, ICategoryService categoryService, IBrandService brandService, IImageService imageService)
+    public ProductsController(
+        IProductService productService,
+        ICategoryService categoryService,
+        IBrandService brandService,
+        IImageService imageService)
     {
         _productService = productService;
         _categoryService = categoryService;
@@ -44,8 +47,12 @@ public class ProductsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(ProductViewModel model)
     {
+        ValidateUploadedImages(model);
+
         if (!ModelState.IsValid)
         {
+            ViewBag.Title = "Create Product";
+            ViewData["PageTitle"] = "Create Product";
             await LoadDropdowns();
             return View(model);
         }
@@ -86,7 +93,11 @@ public class ProductsController : Controller
             IsNew = product.IsNew
         };
 
-        ViewData["ExistingImages"] = product.ProductImages.ToList();
+        ViewData["ExistingImages"] = product.ProductImages
+            .OrderByDescending(i => i.IsPrimary)
+            .ThenBy(i => i.DisplayOrder)
+            .ToList();
+
         return View(model);
     }
 
@@ -94,9 +105,20 @@ public class ProductsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(ProductViewModel model)
     {
+        ValidateUploadedImages(model);
+
         if (!ModelState.IsValid)
         {
+            ViewBag.Title = "Edit Product";
+            ViewData["PageTitle"] = "Edit Product";
             await LoadDropdowns();
+
+            var current = await _productService.GetProductByIdAsync(model.Id);
+            ViewData["ExistingImages"] = current?.ProductImages
+                .OrderByDescending(i => i.IsPrimary)
+                .ThenBy(i => i.DisplayOrder)
+                .ToList() ?? new();
+
             return View(model);
         }
 
@@ -109,8 +131,17 @@ public class ProductsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
     {
-        await _productService.DeleteProductAsync(id);
-        TempData["Success"] = "تم حذف المنتج بنجاح";
+        var result = await _productService.DeleteProductAsync(id);
+
+        if (result.Success)
+        {
+            TempData["Success"] = result.Message;
+        }
+        else
+        {
+            TempData["Error"] = result.Message;
+        }
+
         return RedirectToAction(nameof(Index));
     }
 
@@ -118,18 +149,38 @@ public class ProductsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteImage(int imageId, int productId)
     {
-        var product = await _productService.GetProductByIdAsync(productId);
-        if (product == null) return NotFound();
+        var result = await _productService.DeleteProductImageAsync(productId, imageId);
 
-        var image = product.ProductImages.FirstOrDefault(i => i.Id == imageId);
-        if (image != null)
+        if (result.Success)
         {
-            await _imageService.DeleteImageAsync(image.ImageUrl);
-            product.ProductImages.Remove(image);
+            TempData["Success"] = result.Message;
+        }
+        else
+        {
+            TempData["Error"] = result.Message;
         }
 
-        TempData["Success"] = "تم حذف الصورة";
         return RedirectToAction(nameof(Edit), new { id = productId });
+    }
+
+    /// <summary>
+    /// Adds a model error for every rejected upload so the admin sees exactly
+    /// which file failed instead of silently losing it.
+    /// </summary>
+    private void ValidateUploadedImages(ProductViewModel model)
+    {
+        if (model.Images == null) return;
+
+        foreach (var file in model.Images)
+        {
+            if (file == null || file.Length == 0) continue;
+
+            var error = _imageService.GetValidationError(file);
+            if (error != null)
+            {
+                ModelState.AddModelError(nameof(model.Images), $"{file.FileName}: {error}");
+            }
+        }
     }
 
     private async Task LoadDropdowns()

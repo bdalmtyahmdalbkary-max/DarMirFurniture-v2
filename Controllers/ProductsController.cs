@@ -1,8 +1,8 @@
+using DarMirFurniture.Models;
 using DarMirFurniture.Services;
 using DarMirFurniture.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
-using DarMirFurniture.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DarMirFurniture.Controllers;
@@ -13,7 +13,10 @@ public class ProductsController : Controller
     private readonly IReviewService _reviewService;
     private readonly UserManager<ApplicationUser> _userManager;
 
-    public ProductsController(IProductService productService, IReviewService reviewService, UserManager<ApplicationUser> userManager)
+    public ProductsController(
+        IProductService productService,
+        IReviewService reviewService,
+        UserManager<ApplicationUser> userManager)
     {
         _productService = productService;
         _reviewService = reviewService;
@@ -45,6 +48,13 @@ public class ProductsController : Controller
     {
         if (!ModelState.IsValid)
         {
+            // Show the real reason instead of a silent redirect.
+            var firstError = ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .FirstOrDefault();
+
+            TempData["Error"] = firstError ?? "يرجى اختيار تقييم وكتابة تعليق.";
             return RedirectToAction(nameof(Details), new { id = model.ProductId });
         }
 
@@ -64,7 +74,10 @@ public class ProductsController : Controller
         var userId = _userManager.GetUserId(User);
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
 
-        await _reviewService.DeleteReviewAsync(reviewId, userId);
+        // Admins may moderate any review; customers only their own.
+        var isAdmin = User.IsInRole("Admin");
+        await _reviewService.DeleteReviewAsync(reviewId, isAdmin ? null : userId);
+
         TempData["Success"] = "تم حذف المراجعة";
         return RedirectToAction(nameof(Details), new { id = productId });
     }

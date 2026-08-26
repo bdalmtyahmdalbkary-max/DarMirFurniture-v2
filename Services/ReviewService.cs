@@ -71,9 +71,11 @@ public class ReviewService : IReviewService
         await _context.SaveChangesAsync();
     }
 
-    public async Task DeleteReviewAsync(int reviewId, string userId, bool isAdmin = false)
+    /// <inheritdoc />
+    public async Task DeleteReviewAsync(int reviewId, string? userId)
     {
-        var review = isAdmin
+        // A null userId means the caller is an administrator moderating content.
+        var review = string.IsNullOrEmpty(userId)
             ? await _context.Reviews.FindAsync(reviewId)
             : await _context.Reviews.FirstOrDefaultAsync(r => r.Id == reviewId && r.UserId == userId);
 

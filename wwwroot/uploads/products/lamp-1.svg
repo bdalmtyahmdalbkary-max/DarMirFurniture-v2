@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Designer Floor Lamp">
+  <defs>
+    <linearGradient id="bg7" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2F2A26"/>
+      <stop offset="100%" stop-color="#514740"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="#FFE9A8" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#FFE9A8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg7)"/>
+  <circle cx="430" cy="190" r="210" fill="url(#glow)"/>
+  <path d="M370 130 L500 130 L520 200 L350 200 Z" fill="#C9A84C"/>
+  <rect x="425" y="200" width="10" height="60" fill="#1F1B18"/>
+  <rect x="330" y="256" width="105" height="10" rx="5" fill="#1F1B18"/>
+  <rect x="325" y="260" width="10" height="230" fill="#1F1B18"/>
+  <ellipse cx="330" cy="495" rx="80" ry="16" fill="#141110"/>
+  <ellipse cx="330" cy="488" rx="80" ry="14" fill="#C9A84C" opacity="0.85"/>
+  <text x="400" y="560" font-family="Segoe UI, sans-serif" font-size="26" fill="#F5F0E8" text-anchor="middle">Designer Floor Lamp</text>
+</svg>

@@ -30,16 +30,23 @@ public class CategoriesController : Controller
     {
         ViewBag.Title = "Create Category";
         ViewData["PageTitle"] = "Create Category";
-        return View(new Category());
+        return View(new Category { IsActive = true });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(Category category, IFormFile? image)
     {
-        if (!ModelState.IsValid) return View(category);
+        ValidateImage(image);
 
-        if (image != null && _imageService.IsValidImage(image))
+        if (!ModelState.IsValid)
+        {
+            ViewBag.Title = "Create Category";
+            ViewData["PageTitle"] = "Create Category";
+            return View(category);
+        }
+
+        if (image != null && image.Length > 0)
         {
             category.ImageUrl = await _imageService.UploadImageAsync(image, "categories");
         }
@@ -63,13 +70,25 @@ public class CategoriesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(Category category, IFormFile? image)
     {
-        if (!ModelState.IsValid) return View(category);
+        ValidateImage(image);
 
-        if (image != null && _imageService.IsValidImage(image))
+        if (!ModelState.IsValid)
         {
-            if (!string.IsNullOrEmpty(category.ImageUrl))
-                await _imageService.DeleteImageAsync(category.ImageUrl);
-            category.ImageUrl = await _imageService.UploadImageAsync(image, "categories");
+            ViewBag.Title = "Edit Category";
+            ViewData["PageTitle"] = "Edit Category";
+            return View(category);
+        }
+
+        // Keep the stored image when the admin does not upload a new one.
+        var existing = await _categoryService.GetByIdAsync(category.Id);
+        if (existing == null) return NotFound();
+
+        category.CreatedAt = existing.CreatedAt;
+        category.ImageUrl = existing.ImageUrl;
+
+        if (image != null && image.Length > 0)
+        {
+            category.ImageUrl = await _imageService.ReplaceImageAsync(image, existing.ImageUrl, "categories");
         }
 
         await _categoryService.UpdateAsync(category);
@@ -81,8 +100,30 @@ public class CategoriesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
     {
+        var category = await _categoryService.GetByIdAsync(id);
+        if (category == null)
+        {
+            TempData["Error"] = "الفئة غير موجودة.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Remove the physical image so no orphaned file remains on disk.
+        await _imageService.DeleteImageAsync(category.ImageUrl);
         await _categoryService.DeleteAsync(id);
-        TempData["Success"] = "تم حذف الفئة بنجاح";
+
+        TempData["Success"] = "تم حذف الفئة بنجاح. المنتجات المرتبطة أصبحت بدون فئة.";
         return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Surfaces upload problems instead of silently ignoring the file.</summary>
+    private void ValidateImage(IFormFile? image)
+    {
+        if (image == null || image.Length == 0) return;
+
+        var error = _imageService.GetValidationError(image);
+        if (error != null)
+        {
+            ModelState.AddModelError("image", error);
+        }
     }
 }

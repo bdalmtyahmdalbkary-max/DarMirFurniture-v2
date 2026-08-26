@@ -48,6 +48,7 @@
                             var statusClass = Model.Status switch
                             {
                                 OrderStatus.Pending => "bg-warning text-dark",
+                                OrderStatus.Confirmed => "bg-info text-dark",
                                 OrderStatus.Processing => "bg-info",
                                 OrderStatus.Shipped => "bg-primary",
                                 OrderStatus.Delivered => "bg-success",

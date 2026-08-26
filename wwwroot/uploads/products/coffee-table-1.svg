@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Marble Coffee Table">
+  <defs>
+    <linearGradient id="bg5" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F6F3EE"/>
+      <stop offset="100%" stop-color="#E2DCD2"/>
+    </linearGradient>
+    <linearGradient id="marble" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#F0EDE8"/>
+      <stop offset="100%" stop-color="#DCD7CE"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg5)"/>
+  <ellipse cx="400" cy="480" rx="240" ry="26" fill="#3E2723" opacity="0.12"/>
+  <ellipse cx="400" cy="270" rx="230" ry="55" fill="url(#marble)" stroke="#CFC8BC" stroke-width="3"/>
+  <g stroke="#C4BDB1" stroke-width="2" fill="none" opacity="0.8">
+    <path d="M250 265 q60 -22 130 -6 q70 16 140 -12"/>
+    <path d="M280 288 q80 18 170 2"/>
+  </g>
+  <rect x="255" y="300" width="12" height="150" rx="6" fill="#C9A84C"/>
+  <rect x="533" y="300" width="12" height="150" rx="6" fill="#C9A84C"/>
+  <rect x="255" y="440" width="290" height="12" rx="6" fill="#C9A84C"/>
+  <text x="400" y="545" font-family="Segoe UI, sans-serif" font-size="26" fill="#3E2723" text-anchor="middle">Marble Coffee Table</text>
+</svg>

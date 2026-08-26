@@ -1,35 +1,63 @@
 @using Microsoft.AspNetCore.Identity
+@using DarMirFurniture.Services
 @inject SignInManager<ApplicationUser> SignInManager
 @inject UserManager<ApplicationUser> UserManager
+@inject ICartService CartService
+
+@{
+    // Async access only: calling .Result on a Task inside a Razor view can
+    // deadlock the request thread.
+    ApplicationUser? currentUser = null;
+    var cartItemCount = 0;
+    if (SignInManager.IsSignedIn(User))
+    {
+        currentUser = await UserManager.GetUserAsync(User);
+        if (currentUser != null)
+        {
+            cartItemCount = await CartService.GetCartItemCountAsync(currentUser.Id);
+        }
+    }
+
+    var currentController = (ViewContext.RouteData.Values["controller"] as string) ?? string.Empty;
+    var currentAction = (ViewContext.RouteData.Values["action"] as string) ?? string.Empty;
+
+    string NavClass(string controller, string action = "")
+    {
+        var isActive = string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase)
+            && (string.IsNullOrEmpty(action) || string.Equals(currentAction, action, StringComparison.OrdinalIgnoreCase));
+        return isActive ? "nav-link active fw-semibold" : "nav-link";
+    }
+}
 
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark-brown sticky-top">
     <div class="container">
-        <a class="navbar-brand fw-bold" asp-controller="Home" asp-action="Index">
+        <a class="navbar-brand fw-bold" asp-area="" asp-controller="Home" asp-action="Index">
             <i class="fas fa-couch me-2"></i>DarMir
         </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="navbarNav">
             <ul class="navbar-nav me-auto">
                 <li class="nav-item">
-                    <a class="nav-link" asp-controller="Home" asp-action="Index">Home</a>
+                    <a class="@NavClass("Home", "Index")" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" asp-controller="Products" asp-action="Index">Products</a>
+                    <a class="@NavClass("Products")" asp-area="" asp-controller="Products" asp-action="Index">Products</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" asp-controller="Home" asp-action="About">About</a>
+                    <a class="@NavClass("Home", "About")" asp-area="" asp-controller="Home" asp-action="About">About</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" asp-controller="Home" asp-action="Contact">Contact</a>
+                    <a class="@NavClass("Home", "Contact")" asp-area="" asp-controller="Home" asp-action="Contact">Contact</a>
                 </li>
             </ul>
 
-            <form class="d-flex me-3" asp-controller="Products" asp-action="Index" method="get">
+            <form class="d-flex me-3" asp-area="" asp-controller="Products" asp-action="Index" method="get" role="search">
                 <div class="input-group input-group-sm">
-                    <input type="text" name="SearchTerm" class="form-control" placeholder="Search products..." />
-                    <button class="btn btn-gold" type="submit"><i class="fas fa-search"></i></button>
+                    <input type="text" name="SearchTerm" class="form-control" placeholder="Search products..." aria-label="Search products" />
+                    <button class="btn btn-gold" type="submit" aria-label="Search"><i class="fas fa-search"></i></button>
                 </div>
             </form>
 
@@ -37,13 +65,17 @@
                 @if (SignInManager.IsSignedIn(User))
                 {
                     <li class="nav-item">
-                        <a class="nav-link" asp-controller="Cart" asp-action="Index">
+                        <a class="nav-link position-relative" asp-area="" asp-controller="Cart" asp-action="Index" aria-label="Shopping cart">
                             <i class="fas fa-shopping-cart"></i>
+                            @if (cartItemCount > 0)
+                            {
+                                <span class="badge rounded-pill bg-gold position-absolute top-0 start-100 translate-middle">@cartItemCount</span>
+                            }
                         </a>
                     </li>
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                            <i class="fas fa-user"></i> @UserManager.GetUserAsync(User).Result?.FirstName
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-user"></i> @(currentUser?.FirstName ?? "Account")
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end">
                             @if (User.IsInRole("Admin"))
@@ -51,11 +83,11 @@
                                 <li><a class="dropdown-item" asp-area="Admin" asp-controller="Dashboard" asp-action="Index"><i class="fas fa-tachometer-alt me-2"></i>Dashboard</a></li>
                                 <li><hr class="dropdown-divider" /></li>
                             }
-                            <li><a class="dropdown-item" asp-controller="Account" asp-action="Profile"><i class="fas fa-user-edit me-2"></i>Profile</a></li>
-                            <li><a class="dropdown-item" asp-controller="Orders" asp-action="Index"><i class="fas fa-box me-2"></i>My Orders</a></li>
+                            <li><a class="dropdown-item" asp-area="" asp-controller="Account" asp-action="Profile"><i class="fas fa-user-edit me-2"></i>Profile</a></li>
+                            <li><a class="dropdown-item" asp-area="" asp-controller="Orders" asp-action="Index"><i class="fas fa-box me-2"></i>My Orders</a></li>
                             <li><hr class="dropdown-divider" /></li>
                             <li>
-                                <form asp-controller="Account" asp-action="Logout" method="post">
+                                <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
                                     @Html.AntiForgeryToken()
                                     <button type="submit" class="dropdown-item"><i class="fas fa-sign-out-alt me-2"></i>Logout</button>
                                 </form>
@@ -66,10 +98,10 @@
                 else
                 {
                     <li class="nav-item">
-                        <a class="nav-link" asp-controller="Account" asp-action="Login">Login</a>
+                        <a class="@NavClass("Account", "Login")" asp-area="" asp-controller="Account" asp-action="Login">Login</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link btn btn-gold btn-sm ms-2 px-3" asp-controller="Account" asp-action="Register">Register</a>
+                        <a class="nav-link btn btn-gold btn-sm ms-2 px-3 text-white" asp-area="" asp-controller="Account" asp-action="Register">Register</a>
                     </li>
                 }
             </ul>

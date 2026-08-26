@@ -27,7 +27,7 @@ public class ReviewsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)
     {
-        await _reviewService.DeleteReviewAsync(id, "", isAdmin: true);
+        await _reviewService.DeleteReviewAsync(id, null);
         TempData["Success"] = "تم حذف المراجعة بنجاح";
         return RedirectToAction(nameof(Index));
     }

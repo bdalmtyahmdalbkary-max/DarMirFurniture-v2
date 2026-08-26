@@ -6,6 +6,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DarMirFurniture.Services;
 
+/// <summary>
+/// Builds the admin dashboard and the sales / product / customer reports.
+/// All aggregations are written so that Entity Framework Core can translate
+/// them into SQL (no client-side nested aggregates inside GroupBy).
+/// </summary>
 public class ReportService : IReportService
 {
     private readonly ApplicationDbContext _context;
@@ -26,14 +31,15 @@ public class ReportService : IReportService
             TotalProducts = await _context.Products.CountAsync(),
             TotalCustomers = customers.Count,
             TotalOrders = await _context.Orders.CountAsync(),
-            TotalSales = await _context.Orders.Where(o => o.Status != OrderStatus.Cancelled).SumAsync(o => o.Total),
+            TotalSales = await _context.Orders
+                .Where(o => o.Status != OrderStatus.Cancelled)
+                .SumAsync(o => (decimal?)o.Total) ?? 0m,
             PendingOrders = await _context.Orders.CountAsync(o => o.Status == OrderStatus.Pending),
             DeliveredOrders = await _context.Orders.CountAsync(o => o.Status == OrderStatus.Delivered),
             LowStockProducts = await _context.Products.CountAsync(p => p.StockQuantity <= p.ReorderLevel),
             TotalCategories = await _context.Categories.CountAsync(),
             TotalReviews = await _context.Reviews.CountAsync(),
             RecentOrders = await _context.Orders
-                .Include(o => o.User)
                 .OrderByDescending(o => o.OrderDate)
                 .Take(10)
                 .Select(o => new RecentOrderViewModel
@@ -46,18 +52,7 @@ public class ReportService : IReportService
                     OrderDate = o.OrderDate
                 })
                 .ToListAsync(),
-            TopProducts = await _context.OrderItems
-                .GroupBy(oi => new { oi.ProductId, oi.ProductName })
-                .Select(g => new TopProductViewModel
-                {
-                    Id = g.Key.ProductId,
-                    Name = g.Key.ProductName,
-                    TotalSold = g.Sum(x => x.Quantity),
-                    Revenue = g.Sum(x => x.Subtotal)
-                })
-                .OrderByDescending(x => x.TotalSold)
-                .Take(5)
-                .ToListAsync()
+            TopProducts = await GetTopProductsAsync(5)
         };
     }
 
@@ -66,17 +61,26 @@ public class ReportService : IReportService
         var query = _context.Orders.Where(o => o.Status != OrderStatus.Cancelled);
 
         if (startDate.HasValue)
-            query = query.Where(o => o.OrderDate >= startDate.Value);
-        if (endDate.HasValue)
-            query = query.Where(o => o.OrderDate <= endDate.Value);
+        {
+            query = query.Where(o => o.OrderDate >= startDate.Value.Date);
+        }
 
-        var orders = await query.ToListAsync();
+        if (endDate.HasValue)
+        {
+            // Include the whole end day, not only midnight.
+            var inclusiveEnd = endDate.Value.Date.AddDays(1);
+            query = query.Where(o => o.OrderDate < inclusiveEnd);
+        }
+
+        var orders = await query
+            .Select(o => new { o.Total, o.OrderDate })
+            .ToListAsync();
 
         return new SalesReportViewModel
         {
             TotalSales = orders.Sum(o => o.Total),
             TotalOrders = orders.Count,
-            AverageOrderValue = orders.Any() ? orders.Average(o => o.Total) : 0,
+            AverageOrderValue = orders.Count > 0 ? orders.Average(o => o.Total) : 0,
             StartDate = startDate,
             EndDate = endDate,
             SalesByDate = orders
@@ -96,35 +100,25 @@ public class ReportService : IReportService
     {
         return new ProductReportViewModel
         {
-            BestSellingProducts = await _context.OrderItems
-                .GroupBy(oi => new { oi.ProductId, oi.ProductName })
-                .Select(g => new TopProductViewModel
-                {
-                    Id = g.Key.ProductId,
-                    Name = g.Key.ProductName,
-                    TotalSold = g.Sum(x => x.Quantity),
-                    Revenue = g.Sum(x => x.Subtotal)
-                })
-                .OrderByDescending(x => x.TotalSold)
-                .Take(10)
-                .ToListAsync(),
+            BestSellingProducts = await GetTopProductsAsync(10),
 
-            PopularCategories = await _context.Products
-                .Where(p => p.CategoryId != null)
-                .Include(p => p.Category)
-                .Include(p => p.OrderItems)
-                .GroupBy(p => p.Category!.Name)
-                .Select(g => new CategorySalesViewModel
+            // Aggregating from the Categories side keeps the query translatable.
+            PopularCategories = await _context.Categories
+                .Select(c => new CategorySalesViewModel
                 {
-                    CategoryName = g.Key,
-                    ProductCount = g.Count(),
-                    TotalSold = g.Sum(p => p.OrderItems.Sum(oi => oi.Quantity))
+                    CategoryName = c.Name,
+                    ProductCount = c.Products.Count,
+                    TotalSold = c.Products
+                        .SelectMany(p => p.OrderItems)
+                        .Sum(oi => (int?)oi.Quantity) ?? 0
                 })
                 .OrderByDescending(x => x.TotalSold)
+                .ThenBy(x => x.CategoryName)
                 .ToListAsync(),
 
             LowStockProducts = await _context.Products
                 .Where(p => p.StockQuantity <= p.ReorderLevel)
+                .OrderBy(p => p.StockQuantity)
                 .Select(p => new LowStockViewModel
                 {
                     ProductId = p.Id,
@@ -143,24 +137,48 @@ public class ReportService : IReportService
     {
         var customers = await _userManager.GetUsersInRoleAsync("Customer");
 
+        // Step 1: aggregate order totals per user in SQL.
+        var totals = await _context.Orders
+            .Where(o => o.Status != OrderStatus.Cancelled)
+            .GroupBy(o => o.UserId)
+            .Select(g => new
+            {
+                UserId = g.Key,
+                OrderCount = g.Count(),
+                TotalSpent = g.Sum(o => o.Total)
+            })
+            .OrderByDescending(x => x.TotalSpent)
+            .Take(10)
+            .ToListAsync();
+
+        // Step 2: resolve the user details for those ids.
+        var userIds = totals.Select(t => t.UserId).ToList();
+        var users = await _context.Users
+            .Where(u => userIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.FirstName, u.LastName, u.Email })
+            .ToListAsync();
+
+        var topCustomers = totals
+            .Select(t =>
+            {
+                var user = users.FirstOrDefault(u => u.Id == t.UserId);
+                return new CustomerOrderViewModel
+                {
+                    CustomerId = t.UserId,
+                    CustomerName = user != null
+                        ? $"{user.FirstName} {user.LastName}".Trim()
+                        : "Unknown customer",
+                    Email = user?.Email ?? string.Empty,
+                    OrderCount = t.OrderCount,
+                    TotalSpent = t.TotalSpent
+                };
+            })
+            .ToList();
+
         return new CustomerReportViewModel
         {
             TotalCustomers = customers.Count,
-            TopCustomers = await _context.Orders
-                .Where(o => o.Status != OrderStatus.Cancelled)
-                .GroupBy(o => new { o.UserId, o.User.FirstName, o.User.LastName, o.User.Email })
-                .Select(g => new CustomerOrderViewModel
-                {
-                    CustomerId = g.Key.UserId,
-                    CustomerName = g.Key.FirstName + " " + g.Key.LastName,
-                    Email = g.Key.Email ?? "",
-                    OrderCount = g.Count(),
-                    TotalSpent = g.Sum(o => o.Total)
-                })
-                .OrderByDescending(x => x.TotalSpent)
-                .Take(10)
-                .ToListAsync(),
-
+            TopCustomers = topCustomers,
             RecentCustomers = customers
                 .OrderByDescending(c => c.CreatedAt)
                 .Take(10)
@@ -168,10 +186,30 @@ public class ReportService : IReportService
                 {
                     Id = c.Id,
                     Name = $"{c.FirstName} {c.LastName}",
-                    Email = c.Email ?? "",
+                    Email = c.Email ?? string.Empty,
                     JoinedDate = c.CreatedAt
                 })
                 .ToList()
         };
+    }
+
+    /// <summary>
+    /// Best selling products aggregated from the order items (junction table
+    /// between Orders and Products).
+    /// </summary>
+    private async Task<List<TopProductViewModel>> GetTopProductsAsync(int count)
+    {
+        return await _context.OrderItems
+            .GroupBy(oi => new { oi.ProductId, oi.ProductName })
+            .Select(g => new TopProductViewModel
+            {
+                Id = g.Key.ProductId,
+                Name = g.Key.ProductName,
+                TotalSold = g.Sum(x => x.Quantity),
+                Revenue = g.Sum(x => x.Subtotal)
+            })
+            .OrderByDescending(x => x.TotalSold)
+            .Take(count)
+            .ToListAsync();
     }
 }

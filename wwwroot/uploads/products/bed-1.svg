@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Velvet King Size Bed">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F4F1EC"/>
+      <stop offset="100%" stop-color="#DED8D0"/>
+    </linearGradient>
+    <linearGradient id="velvet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8E8E96"/>
+      <stop offset="100%" stop-color="#5F5F68"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg3)"/>
+  <ellipse cx="400" cy="510" rx="290" ry="28" fill="#3E2723" opacity="0.12"/>
+  <rect x="150" y="150" width="500" height="170" rx="24" fill="url(#velvet)"/>
+  <g fill="none" stroke="#C9A84C" stroke-width="2" opacity="0.5">
+    <path d="M200 170 L200 300 M280 170 L280 300 M360 170 L360 300 M440 170 L440 300 M520 170 L520 300 M600 170 L600 300"/>
+  </g>
+  <rect x="130" y="320" width="540" height="110" rx="16" fill="#6B6B74"/>
+  <rect x="160" y="290" width="180" height="60" rx="14" fill="#F2F2F0"/>
+  <rect x="360" y="290" width="180" height="60" rx="14" fill="#F2F2F0"/>
+  <rect x="130" y="360" width="540" height="50" rx="10" fill="#C9A84C" opacity="0.35"/>
+  <rect x="150" y="430" width="24" height="55" rx="8" fill="#3E2723"/>
+  <rect x="626" y="430" width="24" height="55" rx="8" fill="#3E2723"/>
+  <text x="400" y="560" font-family="Segoe UI, sans-serif" font-size="26" fill="#3E2723" text-anchor="middle">Velvet King Size Bed</text>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Executive Office Desk">
+  <defs>
+    <linearGradient id="bg4" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F8F4EC"/>
+      <stop offset="100%" stop-color="#E3DACA"/>
+    </linearGradient>
+    <linearGradient id="oak" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#C79A5B"/>
+      <stop offset="50%" stop-color="#D8AE72"/>
+      <stop offset="100%" stop-color="#B98A4E"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg4)"/>
+  <ellipse cx="400" cy="500" rx="270" ry="26" fill="#3E2723" opacity="0.12"/>
+  <rect x="140" y="260" width="520" height="30" rx="8" fill="url(#oak)"/>
+  <rect x="160" y="290" width="180" height="170" rx="8" fill="#C08F52"/>
+  <rect x="180" y="315" width="140" height="12" rx="6" fill="#8B5E2E"/>
+  <rect x="180" y="360" width="140" height="12" rx="6" fill="#8B5E2E"/>
+  <rect x="180" y="405" width="140" height="12" rx="6" fill="#8B5E2E"/>
+  <rect x="620" y="290" width="24" height="170" fill="#B98A4E"/>
+  <rect x="380" y="200" width="150" height="60" rx="8" fill="#3E2723" opacity="0.75"/>
+  <rect x="440" y="260" width="30" height="12" fill="#3E2723" opacity="0.6"/>
+  <text x="400" y="555" font-family="Segoe UI, sans-serif" font-size="26" fill="#3E2723" text-anchor="middle">Executive Office Desk</text>
+</svg>

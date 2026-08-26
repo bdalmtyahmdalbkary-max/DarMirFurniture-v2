@@ -8,6 +8,11 @@
     color: var(--color-gold) !important;
 }
 
+/* Hide the validation summary box while there are no errors */
+.validation-summary-valid {
+    display: none;
+}
+
 .btn-gold {
     background-color: var(--color-gold);
     border-color: var(--color-gold);
