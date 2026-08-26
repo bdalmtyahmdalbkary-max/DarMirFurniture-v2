@@ -1,4 +1,3 @@
-using DarMirFurniture.Localization;
 using DarMirFurniture.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,8 +17,8 @@ public class DashboardController : Controller
 
     public async Task<IActionResult> Index()
     {
-        ViewBag.Title = AppText.AdminDashboard;
-        ViewData["PageTitle"] = AppText.Dashboard;
+        ViewBag.Title = "Admin Dashboard";
+        ViewData["PageTitle"] = "Dashboard";
         var dashboard = await _reportService.GetDashboardAsync();
         return View(dashboard);
     }

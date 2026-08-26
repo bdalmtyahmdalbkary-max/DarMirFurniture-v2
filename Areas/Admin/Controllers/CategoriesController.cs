@@ -1,4 +1,3 @@
-using DarMirFurniture.Localization;
 using DarMirFurniture.Models;
 using DarMirFurniture.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -21,16 +20,16 @@ public class CategoriesController : Controller
 
     public async Task<IActionResult> Index()
     {
-        ViewBag.Title = AppText.ManageCategories;
-        ViewData["PageTitle"] = AppText.Categories;
+        ViewBag.Title = "Manage Categories";
+        ViewData["PageTitle"] = "Categories";
         var categories = await _categoryService.GetAllAsync();
         return View(categories);
     }
 
     public IActionResult Create()
     {
-        ViewBag.Title = AppText.CreateCategory;
-        ViewData["PageTitle"] = AppText.CreateCategory;
+        ViewBag.Title = "Create Category";
+        ViewData["PageTitle"] = "Create Category";
         return View(new Category());
     }
 
@@ -38,12 +37,7 @@ public class CategoriesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(Category category, IFormFile? image)
     {
-        if (!ModelState.IsValid)
-        {
-            ViewBag.Title = AppText.CreateCategory;
-            ViewData["PageTitle"] = AppText.CreateCategory;
-            return View(category);
-        }
+        if (!ModelState.IsValid) return View(category);
 
         if (image != null && _imageService.IsValidImage(image))
         {
@@ -51,7 +45,7 @@ public class CategoriesController : Controller
         }
 
         await _categoryService.CreateAsync(category);
-        TempData["Success"] = AppText.CategoryCreated;
+        TempData["Success"] = "تم إنشاء الفئة بنجاح";
         return RedirectToAction(nameof(Index));
     }
 
@@ -60,8 +54,8 @@ public class CategoriesController : Controller
         var category = await _categoryService.GetByIdAsync(id);
         if (category == null) return NotFound();
 
-        ViewBag.Title = AppText.EditCategory;
-        ViewData["PageTitle"] = AppText.EditCategory;
+        ViewBag.Title = "Edit Category";
+        ViewData["PageTitle"] = "Edit Category";
         return View(category);
     }
 
@@ -69,12 +63,7 @@ public class CategoriesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(Category category, IFormFile? image)
     {
-        if (!ModelState.IsValid)
-        {
-            ViewBag.Title = AppText.EditCategory;
-            ViewData["PageTitle"] = AppText.EditCategory;
-            return View(category);
-        }
+        if (!ModelState.IsValid) return View(category);
 
         if (image != null && _imageService.IsValidImage(image))
         {
@@ -84,7 +73,7 @@ public class CategoriesController : Controller
         }
 
         await _categoryService.UpdateAsync(category);
-        TempData["Success"] = AppText.CategoryUpdated;
+        TempData["Success"] = "تم تحديث الفئة بنجاح";
         return RedirectToAction(nameof(Index));
     }
 
@@ -93,7 +82,7 @@ public class CategoriesController : Controller
     public async Task<IActionResult> Delete(int id)
     {
         await _categoryService.DeleteAsync(id);
-        TempData["Success"] = AppText.CategoryDeleted;
+        TempData["Success"] = "تم حذف الفئة بنجاح";
         return RedirectToAction(nameof(Index));
     }
 }

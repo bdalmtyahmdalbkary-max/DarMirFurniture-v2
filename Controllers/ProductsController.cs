@@ -1,9 +1,8 @@
-using DarMirFurniture.Localization;
-using DarMirFurniture.Models;
 using DarMirFurniture.Services;
 using DarMirFurniture.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using DarMirFurniture.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DarMirFurniture.Controllers;
@@ -23,7 +22,7 @@ public class ProductsController : Controller
 
     public async Task<IActionResult> Index(ProductFilterViewModel filter)
     {
-        ViewBag.Title = AppText.ProductsPageTitle;
+        ViewBag.Title = "Our Products";
         var result = await _productService.GetFilteredProductsAsync(filter);
         return View(result);
     }
@@ -46,7 +45,6 @@ public class ProductsController : Controller
     {
         if (!ModelState.IsValid)
         {
-            TempData["Error"] = "يجب اختيار التقييم وكتابة تعليق قبل الإرسال";
             return RedirectToAction(nameof(Details), new { id = model.ProductId });
         }
 
@@ -54,7 +52,7 @@ public class ProductsController : Controller
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
 
         await _reviewService.CreateReviewAsync(userId, model);
-        TempData["Success"] = AppText.ReviewCreated;
+        TempData["Success"] = "تم إضافة المراجعة بنجاح";
         return RedirectToAction(nameof(Details), new { id = model.ProductId });
     }
 
@@ -67,7 +65,7 @@ public class ProductsController : Controller
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
 
         await _reviewService.DeleteReviewAsync(reviewId, userId);
-        TempData["Success"] = AppText.ReviewDeleted;
+        TempData["Success"] = "تم حذف المراجعة";
         return RedirectToAction(nameof(Details), new { id = productId });
     }
 }

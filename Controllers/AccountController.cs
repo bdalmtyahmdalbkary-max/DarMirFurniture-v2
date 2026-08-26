@@ -1,4 +1,3 @@
-using DarMirFurniture.Localization;
 using DarMirFurniture.Models;
 using DarMirFurniture.ViewModels;
 using Microsoft.AspNetCore.Authorization;
@@ -21,7 +20,7 @@ public class AccountController : Controller
     [HttpGet]
     public IActionResult Login(string? returnUrl = null)
     {
-        ViewBag.Title = AppText.Login;
+        ViewBag.Title = "Login";
         return View(new LoginViewModel { ReturnUrl = returnUrl });
     }
 
@@ -29,7 +28,6 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(LoginViewModel model)
     {
-        ViewBag.Title = AppText.Login;
         if (!ModelState.IsValid) return View(model);
 
         var result = await _signInManager.PasswordSignInAsync(model.Email, model.Password, model.RememberMe, false);
@@ -43,22 +41,21 @@ public class AccountController : Controller
             return LocalRedirect(model.ReturnUrl ?? "/");
         }
 
-        ModelState.AddModelError(string.Empty, AppText.InvalidLogin);
+        ModelState.AddModelError(string.Empty, "بيانات تسجيل الدخول غير صحيحة");
         return View(model);
     }
 
     [HttpGet]
     public IActionResult Register()
     {
-        ViewBag.Title = AppText.Register;
-        return View(new RegisterViewModel());
+        ViewBag.Title = "Register";
+        return View();
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Register(RegisterViewModel model)
     {
-        ViewBag.Title = AppText.Register;
         if (!ModelState.IsValid) return View(model);
 
         var user = new ApplicationUser
@@ -76,7 +73,7 @@ public class AccountController : Controller
         {
             await _userManager.AddToRoleAsync(user, "Customer");
             await _signInManager.SignInAsync(user, isPersistent: false);
-            TempData["Success"] = AppText.AccountCreated;
+            TempData["Success"] = "تم إنشاء الحساب بنجاح";
             return RedirectToAction("Index", "Home");
         }
 
@@ -99,7 +96,7 @@ public class AccountController : Controller
     [Authorize]
     public async Task<IActionResult> Profile()
     {
-        ViewBag.Title = AppText.MyProfile;
+        ViewBag.Title = "My Profile";
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return NotFound();
 
@@ -121,7 +118,6 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Profile(ProfileViewModel model)
     {
-        ViewBag.Title = AppText.MyProfile;
         if (!ModelState.IsValid) return View(model);
 
         var user = await _userManager.GetUserAsync(User);
@@ -135,13 +131,13 @@ public class AccountController : Controller
         user.ShippingAddress = model.ShippingAddress;
 
         await _userManager.UpdateAsync(user);
-        TempData["Success"] = AppText.ProfileUpdated;
+        TempData["Success"] = "تم تحديث الملف الشخصي بنجاح";
         return View(model);
     }
 
     public IActionResult AccessDenied()
     {
-        ViewBag.Title = AppText.AccessDenied;
+        ViewBag.Title = "Access Denied";
         return View();
     }
 }

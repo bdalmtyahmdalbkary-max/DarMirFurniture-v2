@@ -9,22 +9,22 @@ public class Brand
 
     [Required(ErrorMessage = "اسم العلامة التجارية مطلوب")]
     [StringLength(100)]
-    [Display(Name = "اسم العلامة التجارية")]
+    [Display(Name = "Brand Name")]
     public string Name { get; set; } = string.Empty;
 
     [StringLength(500)]
-    [Display(Name = "الوصف")]
+    [Display(Name = "Description")]
     public string? Description { get; set; }
 
-    [Display(Name = "الشعار")]
+    [Display(Name = "Logo")]
     public string? LogoUrl { get; set; }
 
-    [Url(ErrorMessage = "رابط الموقع غير صالح")]
+    [Url]
     [StringLength(200)]
-    [Display(Name = "الموقع الإلكتروني")]
+    [Display(Name = "Website")]
     public string? Website { get; set; }
 
-    [Display(Name = "مفعّل")]
+    [Display(Name = "Is Active")]
     public bool IsActive { get; set; } = true;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

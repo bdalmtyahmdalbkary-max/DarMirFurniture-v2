@@ -1,4 +1,3 @@
-using DarMirFurniture.Localization;
 using DarMirFurniture.Models;
 using DarMirFurniture.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -19,8 +18,8 @@ public class OrdersController : Controller
 
     public async Task<IActionResult> Index()
     {
-        ViewBag.Title = AppText.ManageOrders;
-        ViewData["PageTitle"] = AppText.Orders;
+        ViewBag.Title = "Manage Orders";
+        ViewData["PageTitle"] = "Orders";
         var orders = await _orderService.GetAllOrdersAsync();
         return View(orders);
     }
@@ -30,8 +29,8 @@ public class OrdersController : Controller
         var order = await _orderService.GetOrderDetailAsync(id);
         if (order == null) return NotFound();
 
-        ViewBag.Title = $"الطلب رقم {order.OrderNumber}";
-        ViewData["PageTitle"] = $"الطلب رقم {order.OrderNumber}";
+        ViewBag.Title = $"Order #{order.OrderNumber}";
+        ViewData["PageTitle"] = $"Order #{order.OrderNumber}";
         return View(order);
     }
 
@@ -40,7 +39,7 @@ public class OrdersController : Controller
     public async Task<IActionResult> UpdateStatus(int orderId, OrderStatus status)
     {
         await _orderService.UpdateOrderStatusAsync(orderId, status);
-        TempData["Success"] = AppText.OrderStatusUpdated;
+        TempData["Success"] = "تم تحديث حالة الطلب بنجاح";
         return RedirectToAction(nameof(Details), new { id = orderId });
     }
 }

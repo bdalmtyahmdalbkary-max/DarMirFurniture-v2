@@ -5,31 +5,31 @@ namespace DarMirFurniture.Models;
 
 public class ApplicationUser : IdentityUser
 {
-    [Required(ErrorMessage = "الاسم الأول مطلوب")]
+    [Required]
     [StringLength(100)]
-    [Display(Name = "الاسم الأول")]
+    [Display(Name = "First Name")]
     public string FirstName { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "اسم العائلة مطلوب")]
+    [Required]
     [StringLength(100)]
-    [Display(Name = "اسم العائلة")]
+    [Display(Name = "Last Name")]
     public string LastName { get; set; } = string.Empty;
 
-    [Phone(ErrorMessage = "رقم الهاتف غير صالح")]
+    [Phone]
     [StringLength(20)]
-    [Display(Name = "رقم الهاتف")]
+    [Display(Name = "Phone Number")]
     public string? Phone { get; set; }
 
     [StringLength(100)]
-    [Display(Name = "المدينة")]
+    [Display(Name = "City")]
     public string? City { get; set; }
 
     [StringLength(500)]
-    [Display(Name = "العنوان")]
+    [Display(Name = "Address")]
     public string? Address { get; set; }
 
     [StringLength(500)]
-    [Display(Name = "عنوان الشحن")]
+    [Display(Name = "Shipping Address")]
     public string? ShippingAddress { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

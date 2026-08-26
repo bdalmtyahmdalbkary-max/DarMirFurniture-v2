@@ -13,17 +13,16 @@ public class ProductImage
 
     [Required]
     [StringLength(500)]
-    [Display(Name = "رابط الصورة")]
     public string ImageUrl { get; set; } = string.Empty;
 
     [StringLength(200)]
-    [Display(Name = "النص البديل")]
+    [Display(Name = "Alt Text")]
     public string? AltText { get; set; }
 
-    [Display(Name = "الصورة الرئيسية")]
+    [Display(Name = "Is Primary")]
     public bool IsPrimary { get; set; }
 
-    [Display(Name = "ترتيب العرض")]
+    [Display(Name = "Display Order")]
     public int DisplayOrder { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

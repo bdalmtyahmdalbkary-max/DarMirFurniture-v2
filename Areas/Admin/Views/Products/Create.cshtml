@@ -4,7 +4,7 @@
     <div class="card-body">
         <form asp-action="Create" method="post" enctype="multipart/form-data">
             @Html.AntiForgeryToken()
-            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
             <div class="row">
                 <div class="col-md-8">
@@ -21,31 +21,29 @@
                     <div class="row">
                         <div class="col-md-4 mb-3">
                             <label asp-for="Price" class="form-label"></label>
-                            <input asp-for="Price" class="form-control" dir="ltr" />
+                            <input asp-for="Price" class="form-control" />
                             <span asp-validation-for="Price" class="text-danger"></span>
                         </div>
                         <div class="col-md-4 mb-3">
                             <label asp-for="DiscountPrice" class="form-label"></label>
-                            <input asp-for="DiscountPrice" class="form-control" dir="ltr" />
-                            <span asp-validation-for="DiscountPrice" class="text-danger"></span>
+                            <input asp-for="DiscountPrice" class="form-control" />
                         </div>
                         <div class="col-md-4 mb-3">
                             <label asp-for="StockQuantity" class="form-label"></label>
-                            <input asp-for="StockQuantity" class="form-control" dir="ltr" />
-                            <span asp-validation-for="StockQuantity" class="text-danger"></span>
+                            <input asp-for="StockQuantity" class="form-control" />
                         </div>
                     </div>
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label asp-for="CategoryId" class="form-label"></label>
                             <select asp-for="CategoryId" asp-items="ViewBag.Categories" class="form-select">
-                                <option value="">-- اختر الفئة --</option>
+                                <option value="">-- Select Category --</option>
                             </select>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label asp-for="BrandId" class="form-label"></label>
                             <select asp-for="BrandId" asp-items="ViewBag.Brands" class="form-select">
-                                <option value="">-- اختر العلامة التجارية --</option>
+                                <option value="">-- Select Brand --</option>
                             </select>
                         </div>
                     </div>
@@ -53,27 +51,24 @@
                         <div class="col-md-6 mb-3">
                             <label asp-for="Material" class="form-label"></label>
                             <input asp-for="Material" class="form-control" />
-                            <span asp-validation-for="Material" class="text-danger"></span>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label asp-for="Color" class="form-label"></label>
                             <input asp-for="Color" class="form-control" />
-                            <span asp-validation-for="Color" class="text-danger"></span>
                         </div>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="mb-3">
-                        <label class="form-label">الأبعاد</label>
-                        <input asp-for="Width" class="form-control mb-2" placeholder="العرض (سم)" dir="ltr" />
-                        <input asp-for="Height" class="form-control mb-2" placeholder="الارتفاع (سم)" dir="ltr" />
-                        <input asp-for="Depth" class="form-control mb-2" placeholder="العمق (سم)" dir="ltr" />
-                        <input asp-for="Weight" class="form-control" placeholder="الوزن (كجم)" dir="ltr" />
+                        <label class="form-label">Dimensions</label>
+                        <input asp-for="Width" class="form-control mb-2" placeholder="Width (cm)" />
+                        <input asp-for="Height" class="form-control mb-2" placeholder="Height (cm)" />
+                        <input asp-for="Depth" class="form-control mb-2" placeholder="Depth (cm)" />
+                        <input asp-for="Weight" class="form-control" placeholder="Weight (kg)" />
                     </div>
                     <div class="mb-3">
                         <label asp-for="ReorderLevel" class="form-label"></label>
-                        <input asp-for="ReorderLevel" class="form-control" dir="ltr" />
-                        <span asp-validation-for="ReorderLevel" class="text-danger"></span>
+                        <input asp-for="ReorderLevel" class="form-control" />
                     </div>
                     <div class="mb-3">
                         <div class="form-check mb-2">
@@ -92,14 +87,14 @@
                     <div class="mb-3">
                         <label asp-for="Images" class="form-label"></label>
                         <input asp-for="Images" type="file" class="form-control" multiple accept="image/*" />
-                        <small class="text-muted">الحد الأقصى 5 ميجابايت للصورة. الصيغ المدعومة: JPG وPNG وWebP.</small>
+                        <small class="text-muted">Max 5MB per image. JPG, PNG, WebP.</small>
                     </div>
                 </div>
             </div>
 
             <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-gold"><i class="fas fa-save ms-1 me-1"></i>إضافة المنتج</button>
-                <a asp-action="Index" class="btn btn-outline-secondary">@AppText.Cancel</a>
+                <button type="submit" class="btn btn-gold"><i class="fas fa-save me-1"></i>Create Product</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
             </div>
         </form>
     </div>

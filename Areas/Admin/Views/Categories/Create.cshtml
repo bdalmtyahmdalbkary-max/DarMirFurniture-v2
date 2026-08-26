@@ -4,7 +4,6 @@
     <div class="card-body">
         <form asp-action="Create" method="post" enctype="multipart/form-data">
             @Html.AntiForgeryToken()
-            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
             <div class="row">
                 <div class="col-md-6">
                     <div class="mb-3">
@@ -15,32 +14,25 @@
                     <div class="mb-3">
                         <label asp-for="Description" class="form-label"></label>
                         <textarea asp-for="Description" class="form-control" rows="3"></textarea>
-                        <span asp-validation-for="Description" class="text-danger"></span>
                     </div>
                     <div class="mb-3">
                         <label asp-for="DisplayOrder" class="form-label"></label>
-                        <input asp-for="DisplayOrder" class="form-control" dir="ltr" />
-                        <span asp-validation-for="DisplayOrder" class="text-danger"></span>
+                        <input asp-for="DisplayOrder" class="form-control" />
                     </div>
                     <div class="form-check mb-3">
                         <input asp-for="IsActive" class="form-check-input" />
                         <label asp-for="IsActive" class="form-check-label"></label>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">الصورة</label>
+                        <label class="form-label">Image</label>
                         <input type="file" name="image" class="form-control" accept="image/*" />
-                        <small class="text-muted">الحد الأقصى 5 ميجابايت. الصيغ المدعومة: JPG وPNG وWebP.</small>
                     </div>
                 </div>
             </div>
             <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-gold"><i class="fas fa-save ms-1 me-1"></i>@AppText.Create</button>
-                <a asp-action="Index" class="btn btn-outline-secondary">@AppText.Cancel</a>
+                <button type="submit" class="btn btn-gold"><i class="fas fa-save me-1"></i>Create</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
             </div>
         </form>
     </div>
 </div>
-
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}

@@ -1,4 +1,3 @@
-using DarMirFurniture.Localization;
 using DarMirFurniture.Models;
 using DarMirFurniture.Services;
 using DarMirFurniture.ViewModels;
@@ -27,16 +26,16 @@ public class ProductsController : Controller
 
     public async Task<IActionResult> Index()
     {
-        ViewBag.Title = AppText.ManageProducts;
-        ViewData["PageTitle"] = AppText.Products;
+        ViewBag.Title = "Manage Products";
+        ViewData["PageTitle"] = "Products";
         var products = await _productService.GetAllProductsAsync();
         return View(products);
     }
 
     public async Task<IActionResult> Create()
     {
-        ViewBag.Title = AppText.CreateProduct;
-        ViewData["PageTitle"] = AppText.CreateProduct;
+        ViewBag.Title = "Create Product";
+        ViewData["PageTitle"] = "Create Product";
         await LoadDropdowns();
         return View(new ProductViewModel());
     }
@@ -47,14 +46,12 @@ public class ProductsController : Controller
     {
         if (!ModelState.IsValid)
         {
-            ViewBag.Title = AppText.CreateProduct;
-            ViewData["PageTitle"] = AppText.CreateProduct;
             await LoadDropdowns();
             return View(model);
         }
 
         await _productService.CreateProductAsync(model);
-        TempData["Success"] = AppText.ProductCreated;
+        TempData["Success"] = "تم إنشاء المنتج بنجاح";
         return RedirectToAction(nameof(Index));
     }
 
@@ -63,8 +60,8 @@ public class ProductsController : Controller
         var product = await _productService.GetProductByIdAsync(id);
         if (product == null) return NotFound();
 
-        ViewBag.Title = AppText.EditProduct;
-        ViewData["PageTitle"] = AppText.EditProduct;
+        ViewBag.Title = "Edit Product";
+        ViewData["PageTitle"] = "Edit Product";
         await LoadDropdowns();
 
         var model = new ProductViewModel
@@ -99,17 +96,12 @@ public class ProductsController : Controller
     {
         if (!ModelState.IsValid)
         {
-            ViewBag.Title = AppText.EditProduct;
-            ViewData["PageTitle"] = AppText.EditProduct;
             await LoadDropdowns();
-
-            var existing = await _productService.GetProductByIdAsync(model.Id);
-            ViewData["ExistingImages"] = existing?.ProductImages.ToList() ?? new List<ProductImage>();
             return View(model);
         }
 
         await _productService.UpdateProductAsync(model);
-        TempData["Success"] = AppText.ProductUpdated;
+        TempData["Success"] = "تم تحديث المنتج بنجاح";
         return RedirectToAction(nameof(Index));
     }
 
@@ -118,7 +110,7 @@ public class ProductsController : Controller
     public async Task<IActionResult> Delete(int id)
     {
         await _productService.DeleteProductAsync(id);
-        TempData["Success"] = AppText.ProductDeleted;
+        TempData["Success"] = "تم حذف المنتج بنجاح";
         return RedirectToAction(nameof(Index));
     }
 
@@ -126,8 +118,17 @@ public class ProductsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteImage(int imageId, int productId)
     {
-        await _productService.DeleteProductImageAsync(imageId, productId);
-        TempData["Success"] = AppText.ImageDeleted;
+        var product = await _productService.GetProductByIdAsync(productId);
+        if (product == null) return NotFound();
+
+        var image = product.ProductImages.FirstOrDefault(i => i.Id == imageId);
+        if (image != null)
+        {
+            await _imageService.DeleteImageAsync(image.ImageUrl);
+            product.ProductImages.Remove(image);
+        }
+
+        TempData["Success"] = "تم حذف الصورة";
         return RedirectToAction(nameof(Edit), new { id = productId });
     }
 

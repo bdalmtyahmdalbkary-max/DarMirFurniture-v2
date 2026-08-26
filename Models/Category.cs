@@ -9,20 +9,20 @@ public class Category
 
     [Required(ErrorMessage = "اسم الفئة مطلوب")]
     [StringLength(100, ErrorMessage = "اسم الفئة يجب أن لا يتجاوز 100 حرف")]
-    [Display(Name = "اسم الفئة")]
+    [Display(Name = "Category Name")]
     public string Name { get; set; } = string.Empty;
 
     [StringLength(500)]
-    [Display(Name = "الوصف")]
+    [Display(Name = "Description")]
     public string? Description { get; set; }
 
-    [Display(Name = "الصورة")]
+    [Display(Name = "Image")]
     public string? ImageUrl { get; set; }
 
-    [Display(Name = "مفعّل")]
+    [Display(Name = "Is Active")]
     public bool IsActive { get; set; } = true;
 
-    [Display(Name = "ترتيب العرض")]
+    [Display(Name = "Display Order")]
     public int DisplayOrder { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

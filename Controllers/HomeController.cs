@@ -1,4 +1,3 @@
-using DarMirFurniture.Localization;
 using DarMirFurniture.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,7 +16,7 @@ public class HomeController : Controller
 
     public async Task<IActionResult> Index()
     {
-        ViewBag.Title = AppText.HomePageTitle;
+        ViewBag.Title = "DarMir - Luxury Furniture & Home Decor";
         ViewData["FeaturedProducts"] = await _productService.GetFeaturedProductsAsync(8);
         ViewData["NewProducts"] = await _productService.GetNewProductsAsync(4);
         ViewData["DiscountedProducts"] = await _productService.GetDiscountedProductsAsync(4);
@@ -27,19 +26,18 @@ public class HomeController : Controller
 
     public IActionResult About()
     {
-        ViewBag.Title = AppText.AboutPageTitle;
+        ViewBag.Title = "About DarMir";
         return View();
     }
 
     public IActionResult Contact()
     {
-        ViewBag.Title = AppText.ContactPageTitle;
+        ViewBag.Title = "Contact Us";
         return View();
     }
 
     public IActionResult Error()
     {
-        ViewBag.Title = "حدث خطأ";
         return View();
     }
 }

@@ -9,65 +9,65 @@ public class ProductViewModel
 
     [Required(ErrorMessage = "اسم المنتج مطلوب")]
     [StringLength(200)]
-    [Display(Name = "اسم المنتج")]
+    [Display(Name = "Product Name")]
     public string Name { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "وصف المنتج مطلوب")]
     [StringLength(2000)]
-    [Display(Name = "الوصف")]
+    [Display(Name = "Description")]
     public string Description { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "السعر مطلوب")]
-    [Range(0.01, 99999999.99, ErrorMessage = "السعر يجب أن يكون رقماً صحيحاً بالريال اليمني")]
-    [Display(Name = "السعر (ر.ي)")]
+    [Range(0.01, 999999.99)]
+    [Display(Name = "Price")]
     public decimal Price { get; set; }
 
-    [Display(Name = "سعر الخصم (ر.ي)")]
+    [Display(Name = "Discount Price")]
     public decimal? DiscountPrice { get; set; }
 
     [StringLength(100)]
-    [Display(Name = "المادة")]
+    [Display(Name = "Material")]
     public string? Material { get; set; }
 
     [StringLength(100)]
-    [Display(Name = "اللون")]
+    [Display(Name = "Color")]
     public string? Color { get; set; }
 
-    [Display(Name = "العرض (سم)")]
+    [Display(Name = "Width (cm)")]
     public double? Width { get; set; }
 
-    [Display(Name = "الارتفاع (سم)")]
+    [Display(Name = "Height (cm)")]
     public double? Height { get; set; }
 
-    [Display(Name = "العمق (سم)")]
+    [Display(Name = "Depth (cm)")]
     public double? Depth { get; set; }
 
-    [Display(Name = "الوزن (كجم)")]
+    [Display(Name = "Weight (kg)")]
     public double? Weight { get; set; }
 
-    [Display(Name = "الفئة")]
+    [Display(Name = "Category")]
     public int? CategoryId { get; set; }
 
-    [Display(Name = "العلامة التجارية")]
+    [Display(Name = "Brand")]
     public int? BrandId { get; set; }
 
-    [Display(Name = "الكمية بالمخزون")]
+    [Display(Name = "Stock Quantity")]
     [Range(0, int.MaxValue)]
     public int StockQuantity { get; set; }
 
-    [Display(Name = "حد إعادة الطلب")]
+    [Display(Name = "Reorder Level")]
     [Range(0, int.MaxValue)]
     public int ReorderLevel { get; set; } = 10;
 
-    [Display(Name = "متوفر")]
+    [Display(Name = "Is Available")]
     public bool IsAvailable { get; set; } = true;
 
-    [Display(Name = "منتج مميز")]
+    [Display(Name = "Is Featured")]
     public bool IsFeatured { get; set; }
 
-    [Display(Name = "منتج جديد")]
+    [Display(Name = "Is New")]
     public bool IsNew { get; set; } = true;
 
-    [Display(Name = "صور المنتج")]
+    [Display(Name = "Product Images")]
     public List<IFormFile>? Images { get; set; }
 }

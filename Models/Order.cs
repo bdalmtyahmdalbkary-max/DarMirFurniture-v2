@@ -23,51 +23,51 @@ public class Order
 
     [Required]
     [StringLength(20)]
-    [Display(Name = "رقم الطلب")]
+    [Display(Name = "Order Number")]
     public string OrderNumber { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "الاسم الكامل مطلوب")]
+    [Required]
     [StringLength(200)]
-    [Display(Name = "الاسم الكامل")]
+    [Display(Name = "Full Name")]
     public string FullName { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "رقم الهاتف مطلوب")]
-    [Phone(ErrorMessage = "رقم الهاتف غير صالح")]
+    [Required]
+    [Phone]
     [StringLength(20)]
-    [Display(Name = "رقم الهاتف")]
+    [Display(Name = "Phone")]
     public string Phone { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "المدينة مطلوبة")]
+    [Required]
     [StringLength(100)]
-    [Display(Name = "المدينة")]
+    [Display(Name = "City")]
     public string City { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "العنوان مطلوب")]
+    [Required]
     [StringLength(500)]
-    [Display(Name = "العنوان")]
+    [Display(Name = "Address")]
     public string Address { get; set; } = string.Empty;
 
     [StringLength(500)]
-    [Display(Name = "عنوان الشحن")]
+    [Display(Name = "Shipping Address")]
     public string? ShippingAddress { get; set; }
 
     [Column(TypeName = "decimal(18,2)")]
-    [Display(Name = "المجموع الفرعي")]
+    [Display(Name = "Subtotal")]
     public decimal Subtotal { get; set; }
 
     [Column(TypeName = "decimal(18,2)")]
-    [Display(Name = "تكلفة الشحن")]
+    [Display(Name = "Shipping Cost")]
     public decimal ShippingCost { get; set; }
 
     [Column(TypeName = "decimal(18,2)")]
-    [Display(Name = "الإجمالي")]
+    [Display(Name = "Total")]
     public decimal Total { get; set; }
 
-    [Display(Name = "الحالة")]
+    [Display(Name = "Status")]
     public OrderStatus Status { get; set; } = OrderStatus.Pending;
 
     [StringLength(500)]
-    [Display(Name = "ملاحظات")]
+    [Display(Name = "Notes")]
     public string? Notes { get; set; }
 
     public DateTime OrderDate { get; set; } = DateTime.UtcNow;

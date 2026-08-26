@@ -1,4 +1,3 @@
-using DarMirFurniture.Localization;
 using DarMirFurniture.Models;
 using DarMirFurniture.Services;
 using DarMirFurniture.ViewModels;
@@ -24,7 +23,7 @@ public class CartController : Controller
 
     public async Task<IActionResult> Index()
     {
-        ViewBag.Title = AppText.Cart;
+        ViewBag.Title = "Shopping Cart";
         var userId = _userManager.GetUserId(User)!;
         var cart = await _cartService.GetOrCreateCartAsync(userId);
         return View(cart);
@@ -36,7 +35,7 @@ public class CartController : Controller
     {
         var userId = _userManager.GetUserId(User)!;
         await _cartService.AddToCartAsync(userId, productId, quantity);
-        TempData["Success"] = AppText.ProductAddedToCart;
+        TempData["Success"] = "تمت إضافة المنتج إلى السلة";
         return RedirectToAction(nameof(Index));
     }
 
@@ -55,25 +54,25 @@ public class CartController : Controller
     {
         var userId = _userManager.GetUserId(User)!;
         await _cartService.RemoveFromCartAsync(userId, cartItemId);
-        TempData["Success"] = AppText.ProductRemovedFromCart;
+        TempData["Success"] = "تم حذف المنتج من السلة";
         return RedirectToAction(nameof(Index));
     }
 
     public async Task<IActionResult> Checkout()
     {
-        ViewBag.Title = AppText.Checkout;
+        ViewBag.Title = "Checkout";
         var userId = _userManager.GetUserId(User)!;
         var user = await _userManager.GetUserAsync(User);
         var cart = await _cartService.GetOrCreateCartAsync(userId);
 
         if (!cart.CartItems.Any())
         {
-            TempData["Error"] = AppText.EmptyCartError;
+            TempData["Error"] = "السلة فارغة";
             return RedirectToAction(nameof(Index));
         }
 
         var subtotal = cart.CartItems.Sum(ci => ci.Subtotal);
-        var shippingCost = CurrencySettings.CalculateShipping(subtotal);
+        var shippingCost = subtotal >= 5000 ? 0 : 50m;
 
         var model = new CheckoutViewModel
         {
@@ -95,24 +94,23 @@ public class CartController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> PlaceOrder(CheckoutViewModel model)
     {
-        var userId = _userManager.GetUserId(User)!;
-
         if (!ModelState.IsValid)
         {
-            ViewBag.Title = AppText.Checkout;
-            var currentCart = await _cartService.GetOrCreateCartAsync(userId);
-            var currentSubtotal = currentCart.CartItems.Sum(ci => ci.Subtotal);
-            model.CartItems = currentCart.CartItems.ToList();
-            model.Subtotal = currentSubtotal;
-            model.ShippingCost = CurrencySettings.CalculateShipping(currentSubtotal);
-            model.Total = currentSubtotal + model.ShippingCost;
+            var userId2 = _userManager.GetUserId(User)!;
+            var cart2 = await _cartService.GetOrCreateCartAsync(userId2);
+            var subtotal2 = cart2.CartItems.Sum(ci => ci.Subtotal);
+            model.CartItems = cart2.CartItems.ToList();
+            model.Subtotal = subtotal2;
+            model.ShippingCost = subtotal2 >= 5000 ? 0 : 50m;
+            model.Total = subtotal2 + model.ShippingCost;
             return View("Checkout", model);
         }
 
         try
         {
+            var userId = _userManager.GetUserId(User)!;
             var order = await _orderService.CreateOrderAsync(userId, model);
-            TempData["Success"] = AppText.OrderCreated;
+            TempData["Success"] = "تم إنشاء الطلب بنجاح";
             return RedirectToAction(nameof(OrderConfirmation), new { id = order.Id });
         }
         catch (InvalidOperationException ex)
@@ -124,7 +122,7 @@ public class CartController : Controller
 
     public async Task<IActionResult> OrderConfirmation(int id)
     {
-        ViewBag.Title = AppText.OrderConfirmationTitle;
+        ViewBag.Title = "Order Confirmation";
         var userId = _userManager.GetUserId(User)!;
         var order = await _orderService.GetOrderDetailAsync(id, userId);
         if (order == null) return NotFound();

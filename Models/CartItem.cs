@@ -16,11 +16,11 @@ public class CartItem
 
     [Required]
     [Range(1, 100, ErrorMessage = "الكمية يجب أن تكون بين 1 و 100")]
-    [Display(Name = "الكمية")]
+    [Display(Name = "Quantity")]
     public int Quantity { get; set; } = 1;
 
     [Column(TypeName = "decimal(18,2)")]
-    [Display(Name = "سعر الوحدة")]
+    [Display(Name = "Unit Price")]
     public decimal UnitPrice { get; set; }
 
     public DateTime AddedAt { get; set; } = DateTime.UtcNow;
