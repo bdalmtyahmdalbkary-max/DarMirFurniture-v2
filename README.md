@@ -121,6 +121,7 @@ DarMirFurniture/
 - **[Documentation/UserGuide.md](Documentation/UserGuide.md)** — دليل التشغيل خطوة بخطوة، دليل العميل، دليل المدير، وحل المشكلات.
 - **[Documentation/ClassDiagram.md](Documentation/ClassDiagram.md)** — مخطط الفئات والعلاقات وسلوك الحذف وطبقات التطبيق.
 - **Documentation/ClassDiagram.drawio** — يُفتح عبر <https://app.diagrams.net> أو إضافة Draw.io في VS Code.
+- **[Documentation/GitHubSetup.md](Documentation/GitHubSetup.md)** — خطوات رفع المشروع إلى GitHub (سطر الأوامر / Visual Studio / VS Code) وحل مشكلات الرفع.
 
 ---
 
