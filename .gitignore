@@ -1,0 +1,42 @@
+## ملفات البناء الخاصة بـ .NET
+bin/
+obj/
+out/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+
+## ملفات المستخدم / بيئة التطوير
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.idea/
+*.swp
+
+## ملفات الإعدادات الحساسة (كلمات مرور قاعدة البيانات)
+appsettings.Development.json
+appsettings.Production.json
+appsettings.*.local.json
+secrets.json
+
+## ملفات قاعدة البيانات المحلية
+*.mdf
+*.ldf
+*.ndf
+
+## الصور المرفوعة من المستخدمين وقت التشغيل
+## ملاحظة: صور المنتجات الأولية تبقى محفوظة لأن SeedData يعتمد عليها
+wwwroot/uploads/categories/*
+wwwroot/uploads/brands/*
+!wwwroot/uploads/**/.gitkeep
+
+## سجلات ومخرجات مؤقتة
+*.log
+*.tmp
+TestResults/
+.DS_Store
+Thumbs.db
