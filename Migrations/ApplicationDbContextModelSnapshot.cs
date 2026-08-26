@@ -311,6 +311,10 @@ namespace DarMirFurniture.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OrderNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Orders_OrderNumber");
+
                     b.HasIndex("UserId");
 
                     b.ToTable("Orders");
@@ -469,6 +473,24 @@ namespace DarMirFurniture.Migrations
                     b.ToTable("ProductImages");
                 });
 
+            modelBuilder.Entity("DarMirFurniture.Models.ProductTag", b =>
+                {
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("AssignedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("ProductId", "TagId");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("ProductTags");
+                });
+
             modelBuilder.Entity("DarMirFurniture.Models.Review", b =>
                 {
                     b.Property<int>("Id")
@@ -500,11 +522,45 @@ namespace DarMirFurniture.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProductId");
-
                     b.HasIndex("UserId");
 
+                    b.HasIndex("ProductId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Reviews_ProductId_UserId");
+
                     b.ToTable("Reviews");
+                });
+
+            modelBuilder.Entity("DarMirFurniture.Models.Tag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Tags_Name");
+
+                    b.ToTable("Tags");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -728,6 +784,25 @@ namespace DarMirFurniture.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("DarMirFurniture.Models.ProductTag", b =>
+                {
+                    b.HasOne("DarMirFurniture.Models.Product", "Product")
+                        .WithMany("ProductTags")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DarMirFurniture.Models.Tag", "Tag")
+                        .WithMany("ProductTags")
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+
+                    b.Navigation("Tag");
+                });
+
             modelBuilder.Entity("DarMirFurniture.Models.Review", b =>
                 {
                     b.HasOne("DarMirFurniture.Models.Product", "Product")
@@ -833,7 +908,14 @@ namespace DarMirFurniture.Migrations
 
                     b.Navigation("ProductImages");
 
+                    b.Navigation("ProductTags");
+
                     b.Navigation("Reviews");
+                });
+
+            modelBuilder.Entity("DarMirFurniture.Models.Tag", b =>
+                {
+                    b.Navigation("ProductTags");
                 });
 #pragma warning restore 612, 618
         }

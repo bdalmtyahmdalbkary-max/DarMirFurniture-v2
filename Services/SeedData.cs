@@ -12,6 +12,9 @@ namespace DarMirFurniture.Services;
 /// Foreign keys are resolved from the actually generated identity values
 /// instead of hard coded numbers, which keeps the seeding valid on any
 /// freshly created database.
+/// Every Identity operation is verified and every optional dependency is null
+/// checked, so a failing role or user creation is logged and skipped instead of
+/// crashing the application start-up with a NullReferenceException.
 /// </summary>
 public static class SeedData
 {
@@ -22,16 +25,30 @@ public static class SeedData
 
     public static async Task InitializeAsync(IServiceProvider serviceProvider)
     {
-        var context = serviceProvider.GetRequiredService<ApplicationDbContext>();
-        var userManager = serviceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var roleManager = serviceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+        ArgumentNullException.ThrowIfNull(serviceProvider);
+
+        var logger = serviceProvider.GetService<ILoggerFactory>()?.CreateLogger("DarMirFurniture.Seed");
+
+        // Resolving the required services explicitly keeps the failure message
+        // readable when the DI container is not configured as expected.
+        var context = serviceProvider.GetService<ApplicationDbContext>();
+        var userManager = serviceProvider.GetService<UserManager<ApplicationUser>>();
+        var roleManager = serviceProvider.GetService<RoleManager<IdentityRole>>();
+
+        if (context == null || userManager == null || roleManager == null)
+        {
+            logger?.LogError(
+                "Seeding skipped: ApplicationDbContext, UserManager or RoleManager is not registered.");
+            return;
+        }
 
         // Program.cs already applied migrations; calling it here as well is
         // harmless and keeps the seeder usable in isolation (e.g. tests).
         await context.Database.MigrateAsync();
 
-        await SeedRolesAsync(roleManager);
-        var admin = await SeedUserAsync(userManager, new ApplicationUser
+        await SeedRolesAsync(roleManager, logger);
+
+        var admin = await SeedUserAsync(userManager, logger, new ApplicationUser
         {
             UserName = AdminEmail,
             Email = AdminEmail,
@@ -44,7 +61,7 @@ public static class SeedData
             IsActive = true
         }, AdminPassword, "Admin");
 
-        var customer = await SeedUserAsync(userManager, new ApplicationUser
+        var customer = await SeedUserAsync(userManager, logger, new ApplicationUser
         {
             UserName = CustomerEmail,
             Email = CustomerEmail,
@@ -57,25 +74,49 @@ public static class SeedData
             IsActive = true
         }, CustomerPassword, "Customer");
 
-        _ = admin; // The admin account is only required for authentication.
+        if (admin == null)
+        {
+            logger?.LogWarning("The administrator account could not be seeded. Check the password policy.");
+        }
 
         var categories = await SeedCategoriesAsync(context);
         var brands = await SeedBrandsAsync(context);
         var products = await SeedProductsAsync(context, categories, brands);
         await SeedProductImagesAsync(context, products);
+        var tags = await SeedTagsAsync(context);
+        await SeedProductTagsAsync(context, products, tags);
         await SeedSampleOrderAsync(context, customer, products);
         await SeedSampleReviewsAsync(context, customer, products);
     }
 
-    /// <summary>Creates the Admin and Customer roles when missing.</summary>
-    private static async Task SeedRolesAsync(RoleManager<IdentityRole> roleManager)
+    /// <summary>
+    /// Creates the Admin and Customer roles when missing and logs the Identity
+    /// errors instead of silently continuing with a half configured store.
+    /// </summary>
+    private static async Task SeedRolesAsync(RoleManager<IdentityRole> roleManager, ILogger? logger)
     {
         string[] roles = { "Admin", "Customer" };
         foreach (var role in roles)
         {
-            if (!await roleManager.RoleExistsAsync(role))
+            try
             {
-                await roleManager.CreateAsync(new IdentityRole(role));
+                if (await roleManager.RoleExistsAsync(role))
+                {
+                    continue;
+                }
+
+                var result = await roleManager.CreateAsync(new IdentityRole(role));
+                if (!result.Succeeded)
+                {
+                    logger?.LogError(
+                        "Could not create the role '{Role}': {Errors}",
+                        role,
+                        string.Join("; ", result.Errors.Select(e => e.Description)));
+                }
+            }
+            catch (Exception ex)
+            {
+                logger?.LogError(ex, "Unexpected error while creating the role '{Role}'.", role);
             }
         }
     }
@@ -83,31 +124,70 @@ public static class SeedData
     /// <summary>
     /// Creates a user with a properly hashed password when the e-mail is not
     /// registered yet, and guarantees the role assignment in both cases.
+    /// Returns null when the account could not be created, so callers can skip
+    /// the dependent demo data instead of dereferencing a null user.
     /// </summary>
     private static async Task<ApplicationUser?> SeedUserAsync(
         UserManager<ApplicationUser> userManager,
+        ILogger? logger,
         ApplicationUser template,
         string password,
         string role)
     {
-        var existing = await userManager.FindByEmailAsync(template.Email!);
-        if (existing != null)
+        if (string.IsNullOrWhiteSpace(template.Email))
         {
-            if (!await userManager.IsInRoleAsync(existing, role))
-            {
-                await userManager.AddToRoleAsync(existing, role);
-            }
-            return existing;
-        }
-
-        var result = await userManager.CreateAsync(template, password);
-        if (!result.Succeeded)
-        {
+            logger?.LogError("Cannot seed a user without an e-mail address.");
             return null;
         }
 
-        await userManager.AddToRoleAsync(template, role);
-        return template;
+        try
+        {
+            var existing = await userManager.FindByEmailAsync(template.Email);
+            if (existing != null)
+            {
+                if (!await userManager.IsInRoleAsync(existing, role))
+                {
+                    var addResult = await userManager.AddToRoleAsync(existing, role);
+                    if (!addResult.Succeeded)
+                    {
+                        logger?.LogError(
+                            "Could not assign the role '{Role}' to '{Email}': {Errors}",
+                            role,
+                            template.Email,
+                            string.Join("; ", addResult.Errors.Select(e => e.Description)));
+                    }
+                }
+
+                return existing;
+            }
+
+            var result = await userManager.CreateAsync(template, password);
+            if (!result.Succeeded)
+            {
+                logger?.LogError(
+                    "Could not create the user '{Email}': {Errors}",
+                    template.Email,
+                    string.Join("; ", result.Errors.Select(e => e.Description)));
+                return null;
+            }
+
+            var roleResult = await userManager.AddToRoleAsync(template, role);
+            if (!roleResult.Succeeded)
+            {
+                logger?.LogError(
+                    "The user '{Email}' was created but the role '{Role}' could not be assigned: {Errors}",
+                    template.Email,
+                    role,
+                    string.Join("; ", roleResult.Errors.Select(e => e.Description)));
+            }
+
+            return template;
+        }
+        catch (Exception ex)
+        {
+            logger?.LogError(ex, "Unexpected error while seeding the user '{Email}'.", template.Email);
+            return null;
+        }
     }
 
     /// <summary>Seeds the furniture categories and returns them by name.</summary>
@@ -335,6 +415,82 @@ public static class SeedData
         }
     }
 
+    /// <summary>Seeds the reusable product tags and returns them by name.</summary>
+    private static async Task<Dictionary<string, Tag>> SeedTagsAsync(ApplicationDbContext context)
+    {
+        if (!await context.Tags.AnyAsync())
+        {
+            var newTags = new List<Tag>
+            {
+                new() { Name = "Luxury", Description = "Premium high-end pieces", IsActive = true },
+                new() { Name = "Modern", Description = "Contemporary designs", IsActive = true },
+                new() { Name = "Classic", Description = "Timeless traditional designs", IsActive = true },
+                new() { Name = "Handmade", Description = "Crafted by artisans", IsActive = true },
+                new() { Name = "Best Seller", Description = "Most popular products", IsActive = true },
+                new() { Name = "Wooden", Description = "Made mainly of wood", IsActive = true }
+            };
+            context.Tags.AddRange(newTags);
+            await context.SaveChangesAsync();
+        }
+
+        return await context.Tags.ToDictionaryAsync(t => t.Name, t => t);
+    }
+
+    /// <summary>
+    /// Fills the ProductTags junction table, demonstrating the Many-to-Many
+    /// relationship between products and tags. Existing associations are kept.
+    /// </summary>
+    private static async Task SeedProductTagsAsync(
+        ApplicationDbContext context,
+        Dictionary<string, Product> products,
+        Dictionary<string, Tag> tags)
+    {
+        if (products.Count == 0 || tags.Count == 0 || await context.ProductTags.AnyAsync())
+        {
+            return;
+        }
+
+        var associations = new Dictionary<string, string[]>
+        {
+            ["Royal Chesterfield Sofa"] = new[] { "Luxury", "Classic", "Best Seller" },
+            ["Modern Walnut Dining Table"] = new[] { "Modern", "Wooden", "Handmade" },
+            ["Velvet King Size Bed"] = new[] { "Luxury", "Classic" },
+            ["Executive Office Desk"] = new[] { "Modern", "Wooden" },
+            ["Marble Coffee Table"] = new[] { "Luxury", "Modern", "Best Seller" },
+            ["Classic Bookshelf"] = new[] { "Classic", "Wooden", "Handmade" },
+            ["Designer Floor Lamp"] = new[] { "Modern" },
+            ["Luxury TV Unit"] = new[] { "Luxury", "Wooden" }
+        };
+
+        var productTags = new List<ProductTag>();
+        foreach (var (productName, tagNames) in associations)
+        {
+            if (!products.TryGetValue(productName, out var product))
+            {
+                continue;
+            }
+
+            foreach (var tagName in tagNames.Distinct())
+            {
+                if (tags.TryGetValue(tagName, out var tag))
+                {
+                    productTags.Add(new ProductTag
+                    {
+                        ProductId = product.Id,
+                        TagId = tag.Id,
+                        AssignedAt = DateTime.UtcNow
+                    });
+                }
+            }
+        }
+
+        if (productTags.Count > 0)
+        {
+            context.ProductTags.AddRange(productTags);
+            await context.SaveChangesAsync();
+        }
+    }
+
     /// <summary>
     /// Creates one delivered demo order so the dashboard and reports have data
     /// to aggregate on a fresh installation.
@@ -381,10 +537,17 @@ public static class SeedData
 
         var subtotal = items.Sum(i => i.Subtotal);
 
+        // The order number must stay unique, so an existing value is skipped.
+        var orderNumber = $"DM{DateTime.UtcNow:yyMMdd}000001";
+        if (await context.Orders.AnyAsync(o => o.OrderNumber == orderNumber))
+        {
+            return;
+        }
+
         var order = new Order
         {
             UserId = customer.Id,
-            OrderNumber = $"DM{DateTime.UtcNow:yyyyMMdd}0001",
+            OrderNumber = orderNumber,
             FullName = $"{customer.FirstName} {customer.LastName}",
             Phone = customer.Phone ?? "0511111111",
             City = customer.City ?? "Jeddah",
@@ -402,7 +565,10 @@ public static class SeedData
         await context.SaveChangesAsync();
     }
 
-    /// <summary>Creates a few demo reviews for the seeded products.</summary>
+    /// <summary>
+    /// Creates a few demo reviews for the seeded products. Only one review per
+    /// (product, customer) pair is created so the uniqueness rule holds.
+    /// </summary>
     private static async Task SeedSampleReviewsAsync(
         ApplicationDbContext context,
         ApplicationUser? customer,
@@ -421,20 +587,30 @@ public static class SeedData
         };
 
         var reviews = new List<Review>();
+        var seenProductIds = new HashSet<int>();
+
         foreach (var (productName, rating, comment, daysAgo) in reviewSeeds)
         {
-            if (products.TryGetValue(productName, out var product))
+            if (!products.TryGetValue(productName, out var product))
             {
-                reviews.Add(new Review
-                {
-                    ProductId = product.Id,
-                    UserId = customer.Id,
-                    Rating = rating,
-                    Comment = comment,
-                    CreatedAt = DateTime.UtcNow.AddDays(-daysAgo),
-                    UpdatedAt = DateTime.UtcNow.AddDays(-daysAgo)
-                });
+                continue;
             }
+
+            // The same customer must not review the same product twice.
+            if (!seenProductIds.Add(product.Id))
+            {
+                continue;
+            }
+
+            reviews.Add(new Review
+            {
+                ProductId = product.Id,
+                UserId = customer.Id,
+                Rating = rating,
+                Comment = comment,
+                CreatedAt = DateTime.UtcNow.AddDays(-daysAgo),
+                UpdatedAt = DateTime.UtcNow.AddDays(-daysAgo)
+            });
         }
 
         if (reviews.Count > 0)

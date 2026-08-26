@@ -5,22 +5,34 @@
             <div class="card border-0 shadow-sm">
                 <div class="card-body p-4">
                     <h5 class="fw-bold mb-3">Get in Touch</h5>
-                    <form>
+                    @* Client-side validated contact form (Bootstrap validation). *@
+                    <form id="contactForm" class="needs-validation" novalidate>
                         <div class="mb-3">
-                            <label class="form-label">Name</label>
-                            <input type="text" class="form-control" placeholder="Your name" />
+                            <label class="form-label" for="contactName">Name</label>
+                            <input type="text" id="contactName" name="Name" class="form-control"
+                                   placeholder="Your name" required minlength="3" maxlength="100" />
+                            <div class="invalid-feedback">الاسم مطلوب (3 أحرف على الأقل).</div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Email</label>
-                            <input type="email" class="form-control" placeholder="your@email.com" />
+                            <label class="form-label" for="contactEmail">Email</label>
+                            <input type="email" id="contactEmail" name="Email" class="form-control"
+                                   placeholder="your@email.com" required maxlength="200" />
+                            <div class="invalid-feedback">يرجى إدخال بريد إلكتروني صحيح.</div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Subject</label>
-                            <input type="text" class="form-control" placeholder="Subject" />
+                            <label class="form-label" for="contactSubject">Subject</label>
+                            <input type="text" id="contactSubject" name="Subject" class="form-control"
+                                   placeholder="Subject" required minlength="3" maxlength="150" />
+                            <div class="invalid-feedback">الموضوع مطلوب (3 أحرف على الأقل).</div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Message</label>
-                            <textarea class="form-control" rows="4" placeholder="Your message..."></textarea>
+                            <label class="form-label" for="contactMessage">Message</label>
+                            <textarea id="contactMessage" name="Message" class="form-control" rows="4"
+                                      placeholder="Your message..." required minlength="10" maxlength="1000"></textarea>
+                            <div class="invalid-feedback">الرسالة مطلوبة (10 أحرف على الأقل).</div>
+                        </div>
+                        <div id="contactSuccess" class="alert alert-success d-none">
+                            شكراً لتواصلك معنا، سنعاود الاتصال بك قريباً.
                         </div>
                         <button type="submit" class="btn btn-gold w-100">Send Message</button>
                     </form>
@@ -64,3 +76,27 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // Blocks the submission until every field passes the HTML5 rules.
+        (function () {
+            var form = document.getElementById('contactForm');
+            if (!form) { return; }
+
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+
+                if (!form.checkValidity()) {
+                    form.classList.add('was-validated');
+                    return;
+                }
+
+                form.classList.remove('was-validated');
+                form.reset();
+                document.getElementById('contactSuccess').classList.remove('d-none');
+            });
+        })();
+    </script>
+}

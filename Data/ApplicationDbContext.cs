@@ -20,6 +20,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Order> Orders { get; set; }
     public DbSet<OrderItem> OrderItems { get; set; }
     public DbSet<Review> Reviews { get; set; }
+    public DbSet<Tag> Tags { get; set; }
+    public DbSet<ProductTag> ProductTags { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -60,6 +62,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(o => o.UserId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // Every order number must be unique across the whole store. The unique
+        // index makes the database itself reject a duplicate, even under
+        // concurrent checkout requests.
+        modelBuilder.Entity<Order>()
+            .HasIndex(o => o.OrderNumber)
+            .IsUnique()
+            .HasDatabaseName("IX_Orders_OrderNumber");
+
         // One-to-Many: Order -> OrderItems
         modelBuilder.Entity<OrderItem>()
             .HasOne(oi => oi.Order)
@@ -88,6 +98,12 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(r => r.UserId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // A customer may review a product only once.
+        modelBuilder.Entity<Review>()
+            .HasIndex(r => new { r.ProductId, r.UserId })
+            .IsUnique()
+            .HasDatabaseName("IX_Reviews_ProductId_UserId");
+
         // Cart -> CartItems
         modelBuilder.Entity<CartItem>()
             .HasOne(ci => ci.Cart)
@@ -101,5 +117,31 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .WithMany()
             .HasForeignKey(ci => ci.ProductId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // -------------------------------------------------------------------
+        // Many-to-Many: Product <-> Tag through the explicit ProductTag
+        // junction entity. The composite primary key prevents duplicated pairs
+        // and both sides cascade so removing a product or a tag also removes
+        // the corresponding association rows.
+        // -------------------------------------------------------------------
+        modelBuilder.Entity<ProductTag>()
+            .HasKey(pt => new { pt.ProductId, pt.TagId });
+
+        modelBuilder.Entity<ProductTag>()
+            .HasOne(pt => pt.Product)
+            .WithMany(p => p.ProductTags)
+            .HasForeignKey(pt => pt.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ProductTag>()
+            .HasOne(pt => pt.Tag)
+            .WithMany(t => t.ProductTags)
+            .HasForeignKey(pt => pt.TagId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Tag>()
+            .HasIndex(t => t.Name)
+            .IsUnique()
+            .HasDatabaseName("IX_Tags_Name");
     }
 }

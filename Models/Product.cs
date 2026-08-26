@@ -85,4 +85,7 @@ public class Product
     public ICollection<ProductImage> ProductImages { get; set; } = new List<ProductImage>();
     public ICollection<Review> Reviews { get; set; } = new List<Review>();
     public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
+
+    // Many-to-Many: Product <-> Tag through the ProductTag junction entity
+    public ICollection<ProductTag> ProductTags { get; set; } = new List<ProductTag>();
 }

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using DarMirFurniture.Data;
 using DarMirFurniture.Models;
 using DarMirFurniture.ViewModels;
@@ -37,7 +38,7 @@ public class OrderService : IOrderService
         var order = new Order
         {
             UserId = userId,
-            OrderNumber = GenerateOrderNumber(),
+            OrderNumber = await GenerateUniqueOrderNumberAsync(),
             FullName = model.FullName,
             Phone = model.Phone,
             City = model.City,
@@ -52,7 +53,21 @@ public class OrderService : IOrderService
         };
 
         _context.Orders.Add(order);
-        await _context.SaveChangesAsync();
+
+        // The unique index on OrderNumber is the final guarantee. On the very
+        // unlikely collision a new number is generated and the insert retried.
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await _context.SaveChangesAsync();
+                break;
+            }
+            catch (DbUpdateException) when (attempt < 3)
+            {
+                order.OrderNumber = await GenerateUniqueOrderNumberAsync();
+            }
+        }
 
         // Create order items and reduce stock
         foreach (var cartItem in cart.CartItems)
@@ -141,8 +156,29 @@ public class OrderService : IOrderService
             .SumAsync(o => o.Total);
     }
 
-    private string GenerateOrderNumber()
+    /// <summary>
+    /// Builds a human friendly order number that is guaranteed to be unique.
+    /// A cryptographically strong random suffix is used instead of a new
+    /// <see cref="Random"/> instance (which repeats itself when several orders
+    /// are created within the same millisecond), and the candidate is verified
+    /// against the database before being returned.
+    /// </summary>
+    private async Task<string> GenerateUniqueOrderNumberAsync()
     {
-        return $"DM{DateTime.UtcNow:yyyyMMdd}{new Random().Next(1000, 9999)}";
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            var suffix = RandomNumberGenerator.GetInt32(100000, 1000000);
+            var candidate = $"DM{DateTime.UtcNow:yyMMdd}{suffix}";
+
+            var exists = await _context.Orders.AnyAsync(o => o.OrderNumber == candidate);
+            if (!exists)
+            {
+                return candidate;
+            }
+        }
+
+        // Deterministic fallback: a millisecond precision suffix cannot
+        // realistically collide, and the unique index still protects the data.
+        return $"DM{DateTime.UtcNow:yyMMddHHmmssfff}";
     }
 }

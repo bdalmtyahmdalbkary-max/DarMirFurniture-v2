@@ -143,17 +143,22 @@
     <div class="mt-5">
         <h4 class="mb-3">Customer Reviews (@Model.ReviewCount)</h4>
 
-        @if (User.Identity?.IsAuthenticated == true)
+        @if (User.Identity?.IsAuthenticated == true && !Model.HasReviewed)
         {
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-body">
                     <h6>Write a Review</h6>
-                    <form asp-controller="Products" asp-action="AddReview" method="post">
+                    <form asp-controller="Products" asp-action="AddReview" method="post" id="reviewForm">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="ProductId" value="@Model.Id" />
                         <div class="mb-3">
-                            <label class="form-label">Rating</label>
-                            <select name="Rating" class="form-select">
+                            <label class="form-label" for="Rating">Rating</label>
+                            <select name="Rating" id="Rating" class="form-control"
+                                    data-val="true"
+                                    data-val-required="التقييم مطلوب"
+                                    data-val-range="التقييم يجب أن يكون بين 1 و 5"
+                                    data-val-range-min="1"
+                                    data-val-range-max="5">
                                 <option value="">Select rating</option>
                                 <option value="5">★★★★★ (5)</option>
                                 <option value="4">★★★★☆ (4)</option>
@@ -161,14 +166,27 @@
                                 <option value="2">★★☆☆☆ (2)</option>
                                 <option value="1">★☆☆☆☆ (1)</option>
                             </select>
+                            <span class="text-danger field-validation-valid" data-valmsg-for="Rating" data-valmsg-replace="true"></span>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Comment</label>
-                            <textarea name="Comment" class="form-control" rows="3" placeholder="Share your experience..."></textarea>
+                            <label class="form-label" for="Comment">Comment</label>
+                            <textarea name="Comment" id="Comment" class="form-control" rows="3"
+                                      placeholder="Share your experience..."
+                                      data-val="true"
+                                      data-val-required="التعليق مطلوب"
+                                      data-val-length="التعليق يجب أن لا يتجاوز 1000 حرف"
+                                      data-val-length-max="1000"></textarea>
+                            <span class="text-danger field-validation-valid" data-valmsg-for="Comment" data-valmsg-replace="true"></span>
                         </div>
                         <button type="submit" class="btn btn-gold">Submit Review</button>
                     </form>
                 </div>
+            </div>
+        }
+        else if (Model.HasReviewed)
+        {
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle me-2"></i>لقد قمت بمراجعة هذا المنتج مسبقاً. يمكنك حذف مراجعتك ثم إضافة مراجعة جديدة.
             </div>
         }
 
@@ -214,3 +232,7 @@
         }
     </div>
 </div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -36,6 +36,11 @@ public class ProductsController : Controller
         var product = await _productService.GetProductDetailAsync(id, userId);
         if (product == null) return NotFound();
 
+        // Hide the "write a review" form when the customer already reviewed
+        // this product, because only one review per customer is allowed.
+        product.HasReviewed = !string.IsNullOrEmpty(userId)
+            && await _reviewService.HasUserReviewedAsync(id, userId);
+
         ViewBag.Title = product.Name;
         ViewData["ProductName"] = product.Name;
         return View(product);
@@ -61,8 +66,16 @@ public class ProductsController : Controller
         var userId = _userManager.GetUserId(User);
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
 
-        await _reviewService.CreateReviewAsync(userId, model);
-        TempData["Success"] = "تم إضافة المراجعة بنجاح";
+        var result = await _reviewService.CreateReviewAsync(userId, model);
+        if (result.Success)
+        {
+            TempData["Success"] = result.Message;
+        }
+        else
+        {
+            TempData["Error"] = result.Message;
+        }
+
         return RedirectToAction(nameof(Details), new { id = model.ProductId });
     }
 

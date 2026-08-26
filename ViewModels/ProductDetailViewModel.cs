@@ -22,6 +22,12 @@ public class ProductDetailViewModel
     public bool IsNew { get; set; }
     public int StockQuantity { get; set; }
 
+    /// <summary>
+    /// True when the signed-in customer already reviewed this product, so the
+    /// review form is hidden (only one review per customer is allowed).
+    /// </summary>
+    public bool HasReviewed { get; set; }
+
     public List<ProductImage> Images { get; set; } = new();
     public List<ReviewViewModel> Reviews { get; set; } = new();
     public double AverageRating { get; set; }
