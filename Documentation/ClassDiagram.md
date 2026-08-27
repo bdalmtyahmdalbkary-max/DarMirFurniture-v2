@@ -130,6 +130,20 @@ classDiagram
         +DateTime UpdatedAt
     }
 
+    class Tag {
+        +int Id
+        +string Name
+        +string Description
+        +bool IsActive
+        +DateTime CreatedAt
+    }
+
+    class ProductTag {
+        +int ProductId
+        +int TagId
+        +DateTime AssignedAt
+    }
+
     class OrderStatus {
         <<enumeration>>
         Pending
@@ -156,25 +170,102 @@ classDiagram
     Order "1" -- "0..*" OrderItem : contains
     Product "1" -- "0..*" OrderItem : referenced by
 
+    Product "1" -- "0..*" ProductTag : tagged by
+    Tag "1" -- "0..*" ProductTag : applied to
+
     Order ..> OrderStatus : uses
 ```
 
-## 2. علاقات متعدد-لمتعدد (Many-to-Many) عبر كيانات وسيطة
+### عدد الكيانات (Models Count)
 
-المشروع يحقّق علاقتي Many-to-Many باستخدام **Junction Entities** تحمل بيانات إضافية (الكمية والسعر)، وهو النمط الموصى به في EF Core عندما تحتاج العلاقة حقولاً خاصة:
+المشروع يحقّق شرط «10 جداول على الأقل» بـ **12 كياناً** معرّفاً في مجلد `Models/`:
+
+| # | الكيان | الملف | الدور |
+|---|--------|-------|-------|
+| 1 | `ApplicationUser` | `Models/ApplicationUser.cs` | مستخدم Identity موسَّع (اسم، هاتف، مدينة، عنوان) |
+| 2 | `Category` | `Models/Category.cs` | تصنيف المنتجات |
+| 3 | `Brand` | `Models/Brand.cs` | العلامة التجارية |
+| 4 | `Product` | `Models/Product.cs` | المنتج (سعر، مخزون، أبعاد، مادة) |
+| 5 | `ProductImage` | `Models/ProductImage.cs` | صور المنتج (رئيسية + ترتيب عرض) |
+| 6 | `Cart` | `Models/Cart.cs` | سلة العميل |
+| 7 | `CartItem` | `Models/CartItem.cs` | عنصر داخل السلة |
+| 8 | `Order` | `Models/Order.cs` | الطلب وبيانات الشحن |
+| 9 | `OrderItem` | `Models/OrderItem.cs` | عنصر داخل الطلب |
+| 10 | `Review` | `Models/Review.cs` | مراجعة العميل للمنتج |
+| 11 | `Tag` | `Models/Tag.cs` | وسم وصفي قابل لإعادة الاستخدام |
+| 12 | `ProductTag` | `Models/ProductTag.cs` | كيان وسيط للعلاقة M:N بين المنتج والوسم |
+
+> إضافةً إلى جداول ASP.NET Core Identity القياسية (`AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`, …) التي يولّدها `IdentityDbContext<ApplicationUser>`.
+
+## 2. أنواع العلاقات الثلاثة المطلوبة (1:1 / 1:N / M:N)
+
+### 2.1 واحد-لواحد (One-to-One)
+
+| العلاقة | الإعداد في `OnModelCreating` |
+|---------|------------------------------|
+| `ApplicationUser` ↔ `Cart` | `HasOne(c => c.User).WithOne(u => u.Cart).HasForeignKey<Cart>(c => c.UserId)` |
+
+لكل مستخدم سلة واحدة على الأكثر، والمفتاح الأجنبي `Cart.UserId` موضوع على الطرف التابع عبر `HasForeignKey<Cart>`.
+
+### 2.2 واحد-لمتعدد (One-to-Many)
+
+| الطرف الرئيسي | الطرف التابع | المفتاح الأجنبي |
+|---------------|--------------|-----------------|
+| `Category` | `Product` | `Product.CategoryId` (اختياري) |
+| `Brand` | `Product` | `Product.BrandId` (اختياري) |
+| `Product` | `ProductImage` | `ProductImage.ProductId` |
+| `Product` | `Review` | `Review.ProductId` |
+| `Product` | `OrderItem` | `OrderItem.ProductId` |
+| `ApplicationUser` | `Order` | `Order.UserId` |
+| `ApplicationUser` | `Review` | `Review.UserId` |
+| `Order` | `OrderItem` | `OrderItem.OrderId` |
+| `Cart` | `CartItem` | `CartItem.CartId` |
+
+### 2.3 متعدد-لمتعدد (Many-to-Many)
+
+العلاقة الصريحة الأساسية هي **`Product` ↔ `Tag`** عبر الكيان الوسيط `ProductTag`:
+
+```csharp
+// مفتاح رئيسي مركّب يمنع تكرار نفس الوسم على نفس المنتج
+modelBuilder.Entity<ProductTag>()
+    .HasKey(pt => new { pt.ProductId, pt.TagId });
+
+modelBuilder.Entity<ProductTag>()
+    .HasOne(pt => pt.Product).WithMany(p => p.ProductTags)
+    .HasForeignKey(pt => pt.ProductId).OnDelete(DeleteBehavior.Cascade);
+
+modelBuilder.Entity<ProductTag>()
+    .HasOne(pt => pt.Tag).WithMany(t => t.ProductTags)
+    .HasForeignKey(pt => pt.TagId).OnDelete(DeleteBehavior.Cascade);
+```
+
+`ProductTag` يحمل حقلاً إضافياً هو `AssignedAt`، وهو ما يبرّر استخدام **Junction Entity صريح** بدلاً من الاتفاقية التلقائية (Skip Navigations) في EF Core.
+
+كما توجد علاقتان M:N إضافيتان تُنفَّذان بالنمط نفسه لأنهما تحملان بيانات خاصة بالعلاقة (الكمية والسعر):
 
 | العلاقة | الكيان الوسيط | الحقول الإضافية |
 |---------|---------------|------------------|
-| `Order` ↔ `Product` | `OrderItem` | `Quantity`, `UnitPrice`, `Subtotal`, `ProductName` (لقطة تاريخية) |
+| `Order` ↔ `Product` | `OrderItem` | `Quantity`, `UnitPrice`, `Subtotal`, `ProductName` (لقطة تاريخية للسعر والاسم) |
 | `Cart` ↔ `Product` | `CartItem` | `Quantity`, `UnitPrice`, `AddedAt` |
 
 ```mermaid
 erDiagram
+    PRODUCTS ||--o{ PRODUCT_TAGS : tagged_by
+    TAGS ||--o{ PRODUCT_TAGS : applied_to
     ORDERS ||--o{ ORDER_ITEMS : contains
     PRODUCTS ||--o{ ORDER_ITEMS : appears_in
     CARTS ||--o{ CART_ITEMS : contains
     PRODUCTS ||--o{ CART_ITEMS : appears_in
 ```
+
+### 2.4 الفهارس الفريدة (Unique Indexes)
+
+| الجدول | الفهرس | الغرض |
+|--------|--------|-------|
+| `Orders` | `IX_Orders_OrderNumber` على `OrderNumber` | منع تكرار رقم الطلب حتى مع طلبات متزامنة |
+| `Reviews` | `IX_Reviews_ProductId_UserId` على `(ProductId, UserId)` | العميل يراجع المنتج مرة واحدة فقط |
+| `Tags` | `IX_Tags_Name` على `Name` | منع تكرار اسم الوسم |
+| `ProductTags` | المفتاح المركّب `(ProductId, TagId)` | منع تكرار الربط |
 
 ## 3. سلوك الحذف (Delete Behavior)
 
@@ -190,6 +281,8 @@ erDiagram
 | `ApplicationUser` → `Order` | Restrict | الحفاظ على السجل المالي |
 | `ApplicationUser` → `Review` | Restrict | تجنّب تعارض المسارات المتعدّدة |
 | `Category` / `Brand` → `Product` | SetNull | حذف التصنيف/العلامة لا يحذف المنتجات |
+| `Product` → `ProductTag` | Cascade | حذف المنتج يزيل روابط الوسوم فقط |
+| `Tag` → `ProductTag` | Cascade | حذف الوسم يزيل روابطه دون حذف المنتجات |
 
 ## 4. طبقات التطبيق
 
