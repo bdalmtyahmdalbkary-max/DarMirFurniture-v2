@@ -1,6 +1,57 @@
-<div class="container py-5 text-center">
-    <i class="fas fa-exclamation-triangle fa-4x text-warning mb-3"></i>
-    <h2>Oops! Something went wrong</h2>
-    <p class="text-muted">An unexpected error occurred. Please try again later.</p>
-    <a asp-controller="Home" asp-action="Index" class="btn btn-gold">Go to Home</a>
+@{
+    var statusCode = ViewBag.StatusCode as int? ?? 500;
+    var originalPath = ViewBag.OriginalPath as string;
+    var isNotFound = statusCode == 404;
+    var isForbidden = statusCode == 401 || statusCode == 403;
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8 text-center">
+            @if (isNotFound)
+            {
+                <i class="fas fa-map-signs fa-4x text-warning mb-3"></i>
+                <h2 class="mb-2">404 &mdash; Page not found</h2>
+                <p class="text-muted mb-1">
+                    The address you requested does not match any page in this application.
+                </p>
+            }
+            else if (isForbidden)
+            {
+                <i class="fas fa-lock fa-4x text-warning mb-3"></i>
+                <h2 class="mb-2">@statusCode &mdash; Access denied</h2>
+                <p class="text-muted mb-1">
+                    You need to sign in with an account that has permission for this page.
+                </p>
+            }
+            else
+            {
+                <i class="fas fa-exclamation-triangle fa-4x text-warning mb-3"></i>
+                <h2 class="mb-2">@statusCode &mdash; Something went wrong</h2>
+                <p class="text-muted mb-1">An unexpected error occurred. Please try again later.</p>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(originalPath))
+            {
+                <p class="small text-muted">
+                    Requested address: <code>@originalPath</code>
+                </p>
+            }
+
+            <div class="mt-4 d-flex gap-2 justify-content-center flex-wrap">
+                <a asp-area="" asp-controller="Home" asp-action="Index" class="btn btn-gold">
+                    <i class="fas fa-home me-1"></i> Go to Home
+                </a>
+                <a asp-area="" asp-controller="Products" asp-action="Index" class="btn btn-outline-secondary">
+                    <i class="fas fa-couch me-1"></i> Browse Products
+                </a>
+                @if (isNotFound || isForbidden)
+                {
+                    <a asp-area="" asp-controller="Account" asp-action="Login" class="btn btn-outline-secondary">
+                        <i class="fas fa-sign-in-alt me-1"></i> Login
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
 </div>

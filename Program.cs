@@ -101,7 +101,9 @@ else
 }
 
 // Friendly page for 404 / 403 style responses instead of an empty body.
-app.UseStatusCodePagesWithReExecute("/Home/Error");
+// The status code is forwarded so the page can distinguish a missing route
+// (404) from a real server fault (500) instead of showing one generic message.
+app.UseStatusCodePagesWithReExecute("/Home/Error", "?statusCode={0}");
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
