@@ -135,6 +135,14 @@ public class OrderService : IOrderService
 
     public async Task UpdateOrderStatusAsync(int orderId, OrderStatus status)
     {
+        // Cancelling through the status dropdown must also restore the stock,
+        // so the dedicated cancel routine is reused for that transition.
+        if (status == OrderStatus.Cancelled)
+        {
+            await CancelOrderAsync(orderId, null);
+            return;
+        }
+
         var order = await _context.Orders.FindAsync(orderId);
         if (order != null)
         {
@@ -142,6 +150,63 @@ public class OrderService : IOrderService
             order.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult> CancelOrderAsync(int orderId, string? userId)
+    {
+        // Load the items so the reserved stock can be returned to the products.
+        var order = await _context.Orders
+            .Include(o => o.OrderItems)
+            .FirstOrDefaultAsync(o => o.Id == orderId);
+
+        if (order == null)
+        {
+            return OperationResult.Fail("الطلب غير موجود.");
+        }
+
+        // Ownership check: a customer may only cancel their own order. This
+        // prevents an IDOR attack through a guessed order id.
+        if (!string.IsNullOrEmpty(userId) && order.UserId != userId)
+        {
+            return OperationResult.Fail("لا تملك صلاحية إلغاء هذا الطلب.");
+        }
+
+        if (order.Status == OrderStatus.Cancelled)
+        {
+            return OperationResult.Fail("هذا الطلب ملغى بالفعل.");
+        }
+
+        if (order.Status is OrderStatus.Shipped or OrderStatus.Delivered)
+        {
+            return OperationResult.Fail(
+                "لا يمكن إلغاء طلب تم شحنه أو تسليمه. يرجى التواصل مع خدمة العملاء.");
+        }
+
+        // Return the reserved quantities to the catalogue.
+        var productIds = order.OrderItems.Select(oi => oi.ProductId).Distinct().ToList();
+        var products = await _context.Products
+            .Where(p => productIds.Contains(p.Id))
+            .ToListAsync();
+
+        foreach (var item in order.OrderItems)
+        {
+            var product = products.FirstOrDefault(p => p.Id == item.ProductId);
+            if (product != null)
+            {
+                product.StockQuantity += item.Quantity;
+                product.UpdatedAt = DateTime.UtcNow;
+            }
+        }
+
+        // Soft delete: the order and its items stay in the database so the
+        // history and the reports remain complete.
+        order.Status = OrderStatus.Cancelled;
+        order.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+
+        return OperationResult.Ok($"تم إلغاء الطلب {order.OrderNumber} وإرجاع الكميات إلى المخزون.");
     }
 
     public async Task<int> GetTotalOrdersAsync()

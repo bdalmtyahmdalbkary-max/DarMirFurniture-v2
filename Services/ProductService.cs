@@ -9,11 +9,16 @@ public class ProductService : IProductService
 {
     private readonly ApplicationDbContext _context;
     private readonly IImageService _imageService;
+    private readonly ITagService _tagService;
 
-    public ProductService(ApplicationDbContext context, IImageService imageService)
+    public ProductService(
+        ApplicationDbContext context,
+        IImageService imageService,
+        ITagService tagService)
     {
         _context = context;
         _imageService = imageService;
+        _tagService = tagService;
     }
 
     public async Task<ProductFilterViewModel> GetFilteredProductsAsync(ProductFilterViewModel filter)
@@ -22,12 +27,10 @@ public class ProductService : IProductService
         if (filter.Page < 1) filter.Page = 1;
         if (filter.PageSize < 1 || filter.PageSize > 60) filter.PageSize = 12;
 
-        var query = _context.Products
-            .Include(p => p.Brand)
-            .Include(p => p.Category)
-            .Include(p => p.ProductImages)
-            .Include(p => p.Reviews)
-            .AsQueryable();
+        // No Include() here: the result is projected with Select() into a
+        // ProductListItemViewModel, so eager loading whole related entities
+        // would only transfer columns the list never renders.
+        var query = _context.Products.AsQueryable();
 
         // Row-level filtering with Where()
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
@@ -60,6 +63,11 @@ public class ProductService : IProductService
 
         if (filter.IsNew.HasValue)
             query = query.Where(p => p.IsNew == filter.IsNew.Value);
+
+        // Row-level filtering across the Many-to-Many relationship: keep only
+        // the products whose ProductTags contain the requested tag.
+        if (filter.TagId.HasValue)
+            query = query.Where(p => p.ProductTags.Any(pt => pt.TagId == filter.TagId.Value));
 
         // Sorting
         query = filter.SortBy switch
@@ -103,24 +111,36 @@ public class ProductService : IProductService
                 IsNew = p.IsNew,
                 IsAvailable = p.IsAvailable,
                 AverageRating = p.Reviews.Any() ? p.Reviews.Average(r => r.Rating) : 0,
-                ReviewCount = p.Reviews.Count
+                ReviewCount = p.Reviews.Count,
+
+                // Projected from the junction table in the same SQL statement,
+                // so no extra query is issued per product (no N+1).
+                TagNames = p.ProductTags
+                    .OrderBy(pt => pt.Tag.Name)
+                    .Select(pt => pt.Tag.Name)
+                    .ToList()
             })
             .ToListAsync();
 
         // Load filter options
         filter.Categories = await _context.Categories.Where(c => c.IsActive).OrderBy(c => c.DisplayOrder).ToListAsync();
         filter.Brands = await _context.Brands.Where(b => b.IsActive).OrderBy(b => b.Name).ToListAsync();
+        filter.Tags = await _tagService.GetActiveAsync();
 
         return filter;
     }
 
     public async Task<ProductDetailViewModel?> GetProductDetailAsync(int id, string? userId = null)
     {
+        // Include() eagerly loads the related brand, category and images in one
+        // round trip. ThenInclude() is required for the second level: each
+        // review needs its author, and each product tag needs its tag row.
         var product = await _context.Products
             .Include(p => p.Brand)
             .Include(p => p.Category)
             .Include(p => p.ProductImages)
             .Include(p => p.Reviews).ThenInclude(r => r.User)
+            .Include(p => p.ProductTags).ThenInclude(pt => pt.Tag)
             .FirstOrDefaultAsync(p => p.Id == id);
 
         if (product == null) return null;
@@ -144,6 +164,10 @@ public class ProductService : IProductService
             IsFeatured = product.IsFeatured,
             IsNew = product.IsNew,
             StockQuantity = product.StockQuantity,
+            TagNames = product.ProductTags
+                .Select(pt => pt.Tag.Name)
+                .OrderBy(name => name)
+                .ToList(),
             Images = product.ProductImages
                 .OrderByDescending(i => i.IsPrimary)
                 .ThenBy(i => i.DisplayOrder)
@@ -185,11 +209,9 @@ public class ProductService : IProductService
 
     public async Task<List<ProductListItemViewModel>> GetFeaturedProductsAsync(int count = 8)
     {
+        // Projected with Select(), therefore no Include() is needed.
         return await _context.Products
             .Where(p => p.IsFeatured && p.IsAvailable)
-            .Include(p => p.ProductImages)
-            .Include(p => p.Brand)
-            .Include(p => p.Reviews)
             .OrderByDescending(p => p.CreatedAt)
             .Take(count)
             .Select(p => new ProductListItemViewModel
@@ -213,11 +235,9 @@ public class ProductService : IProductService
 
     public async Task<List<ProductListItemViewModel>> GetNewProductsAsync(int count = 8)
     {
+        // Projected with Select(), therefore no Include() is needed.
         return await _context.Products
             .Where(p => p.IsNew && p.IsAvailable)
-            .Include(p => p.ProductImages)
-            .Include(p => p.Brand)
-            .Include(p => p.Reviews)
             .OrderByDescending(p => p.CreatedAt)
             .Take(count)
             .Select(p => new ProductListItemViewModel
@@ -241,11 +261,9 @@ public class ProductService : IProductService
 
     public async Task<List<ProductListItemViewModel>> GetDiscountedProductsAsync(int count = 8)
     {
+        // Projected with Select(), therefore no Include() is needed.
         return await _context.Products
             .Where(p => p.DiscountPrice.HasValue && p.DiscountPrice < p.Price && p.IsAvailable)
-            .Include(p => p.ProductImages)
-            .Include(p => p.Brand)
-            .Include(p => p.Reviews)
             .OrderByDescending(p => p.CreatedAt)
             .Take(count)
             .Select(p => new ProductListItemViewModel
@@ -294,6 +312,9 @@ public class ProductService : IProductService
 
         _context.Products.Add(product);
         await _context.SaveChangesAsync();
+
+        // Many-to-Many: write the selected tags into the ProductTags table.
+        await _tagService.SetProductTagsAsync(product.Id, model.SelectedTagIds);
 
         // Upload images: the first valid file becomes the primary image.
         if (model.Images != null)
@@ -373,6 +394,9 @@ public class ProductService : IProductService
         }
 
         await _context.SaveChangesAsync();
+
+        // Synchronise the Many-to-Many tag assignments with the posted form.
+        await _tagService.SetProductTagsAsync(product.Id, model.SelectedTagIds);
     }
 
     /// <inheritdoc />

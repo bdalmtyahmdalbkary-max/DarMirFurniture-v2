@@ -42,4 +42,26 @@ public class OrdersController : Controller
         TempData["Success"] = "تم تحديث حالة الطلب بنجاح";
         return RedirectToAction(nameof(Details), new { id = orderId });
     }
+
+    /// <summary>
+    /// Administrative cancellation (safe alternative to a hard delete): the
+    /// order and its items are preserved and the stock is restored.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Cancel(int id)
+    {
+        var result = await _orderService.CancelOrderAsync(id, null);
+
+        if (result.Success)
+        {
+            TempData["Success"] = result.Message;
+        }
+        else
+        {
+            TempData["Error"] = result.Message;
+        }
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
 }

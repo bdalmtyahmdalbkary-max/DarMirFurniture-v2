@@ -40,6 +40,15 @@
                     <span class="fw-bold">@Model.Price.ToString("N0") SAR</span>
                 }
             </div>
+            @if (Model.TagNames.Any())
+            {
+                <div class="mt-2 d-flex flex-wrap gap-1">
+                    @foreach (var tagName in Model.TagNames.Take(3))
+                    {
+                        <span class="badge bg-light text-dark border">@tagName</span>
+                    }
+                </div>
+            }
             @if (Model.ReviewCount > 0)
             {
                 <div class="mt-1">

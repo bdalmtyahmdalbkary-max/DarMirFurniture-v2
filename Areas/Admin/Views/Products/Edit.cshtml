@@ -1,6 +1,8 @@
 @model ProductViewModel
 @{
     var existingImages = ViewData["ExistingImages"] as List<ProductImage> ?? new();
+    var availableTags = ViewData["AvailableTags"] as List<Tag> ?? new();
+    var selectedTagIds = Model.SelectedTagIds ?? new List<int>();
 }
 
 <div class="card border-0 shadow-sm">
@@ -115,6 +117,33 @@
                         <label asp-for="Images" class="form-label">Add New Images</label>
                         <input asp-for="Images" type="file" class="form-control" multiple accept="image/*" />
                         <small class="text-muted">Max 5MB per image. JPG, PNG, WebP.</small>
+                        <span asp-validation-for="Images" class="text-danger d-block"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">@Html.DisplayNameFor(m => m.SelectedTagIds)</label>
+                        @if (availableTags.Any())
+                        {
+                            <div class="border rounded p-2" style="max-height:180px;overflow-y:auto;">
+                                @foreach (var tag in availableTags)
+                                {
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="SelectedTagIds"
+                                               value="@tag.Id" id="tag-@tag.Id"
+                                               checked="@selectedTagIds.Contains(tag.Id)" />
+                                        <label class="form-check-label" for="tag-@tag.Id">@tag.Name</label>
+                                    </div>
+                                }
+                            </div>
+                            <small class="text-muted">Stored in the ProductTags junction table.</small>
+                        }
+                        else
+                        {
+                            <p class="text-muted mb-0">
+                                No active tags yet.
+                                <a asp-controller="Tags" asp-action="Create">Create a tag</a> first.
+                            </p>
+                        }
                     </div>
                 </div>
             </div>

@@ -12,6 +12,13 @@ public class ProductFilterViewModel
     public bool? IsAvailable { get; set; }
     public bool? IsFeatured { get; set; }
     public bool? IsNew { get; set; }
+
+    /// <summary>
+    /// Row-level filter over the Many-to-Many relationship: only products that
+    /// carry the selected tag are returned.
+    /// </summary>
+    public int? TagId { get; set; }
+
     public string? SortBy { get; set; }
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 12;
@@ -19,6 +26,7 @@ public class ProductFilterViewModel
     // For dropdown lists
     public List<Category> Categories { get; set; } = new();
     public List<Brand> Brands { get; set; } = new();
+    public List<Tag> Tags { get; set; } = new();
 
     // Results
     public List<ProductListItemViewModel> Products { get; set; } = new();
@@ -40,4 +48,10 @@ public class ProductListItemViewModel
     public bool IsAvailable { get; set; }
     public double AverageRating { get; set; }
     public int ReviewCount { get; set; }
+
+    /// <summary>
+    /// Tag names loaded through the ProductTags junction table so the card can
+    /// show the labels without a second query per product.
+    /// </summary>
+    public List<string> TagNames { get; set; } = new();
 }

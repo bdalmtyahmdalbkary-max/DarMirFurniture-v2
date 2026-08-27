@@ -28,6 +28,12 @@ public class ProductDetailViewModel
     /// </summary>
     public bool HasReviewed { get; set; }
 
+    /// <summary>
+    /// Tag names attached to the product through the ProductTags junction table
+    /// (Many-to-Many with Tag).
+    /// </summary>
+    public List<string> TagNames { get; set; } = new();
+
     public List<ProductImage> Images { get; set; } = new();
     public List<ReviewViewModel> Reviews { get; set; } = new();
     public double AverageRating { get; set; }

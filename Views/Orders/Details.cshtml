@@ -62,6 +62,23 @@
                     <p><strong>Ship to:</strong> @Model.FullName</p>
                     <p>@Model.Address, @Model.City</p>
                     <p><strong>Phone:</strong> @Model.Phone</p>
+
+                    @if (Model.Status != OrderStatus.Cancelled
+                         && Model.Status != OrderStatus.Shipped
+                         && Model.Status != OrderStatus.Delivered)
+                    {
+                        <hr />
+                        <form asp-action="Cancel" asp-route-id="@Model.Id" method="post"
+                              onsubmit="return confirm('Cancel this order? The reserved items will be returned to stock.')">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-outline-danger w-100">
+                                <i class="fas fa-times-circle me-1"></i>Cancel Order
+                            </button>
+                        </form>
+                        <small class="text-muted d-block mt-2">
+                            The order stays in your history for your records.
+                        </small>
+                    }
                 </div>
             </div>
         </div>

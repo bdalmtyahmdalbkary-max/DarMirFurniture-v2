@@ -70,4 +70,11 @@ public class ProductViewModel
 
     [Display(Name = "Product Images")]
     public List<IFormFile>? Images { get; set; }
+
+    /// <summary>
+    /// Tags selected in the form. They are written to the ProductTags junction
+    /// table, which implements the Many-to-Many relationship with Tag.
+    /// </summary>
+    [Display(Name = "Tags")]
+    public List<int>? SelectedTagIds { get; set; }
 }

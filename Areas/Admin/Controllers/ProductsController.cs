@@ -14,17 +14,20 @@ public class ProductsController : Controller
     private readonly ICategoryService _categoryService;
     private readonly IBrandService _brandService;
     private readonly IImageService _imageService;
+    private readonly ITagService _tagService;
 
     public ProductsController(
         IProductService productService,
         ICategoryService categoryService,
         IBrandService brandService,
-        IImageService imageService)
+        IImageService imageService,
+        ITagService tagService)
     {
         _productService = productService;
         _categoryService = categoryService;
         _brandService = brandService;
         _imageService = imageService;
+        _tagService = tagService;
     }
 
     public async Task<IActionResult> Index()
@@ -92,6 +95,9 @@ public class ProductsController : Controller
             IsFeatured = product.IsFeatured,
             IsNew = product.IsNew
         };
+
+        // Pre-select the tags currently stored in the ProductTags table.
+        model.SelectedTagIds = await _tagService.GetTagIdsForProductAsync(product.Id);
 
         ViewData["ExistingImages"] = product.ProductImages
             .OrderByDescending(i => i.IsPrimary)
@@ -187,5 +193,8 @@ public class ProductsController : Controller
     {
         ViewBag.Categories = new SelectList(await _categoryService.GetActiveAsync(), "Id", "Name");
         ViewBag.Brands = new SelectList(await _brandService.GetActiveAsync(), "Id", "Name");
+
+        // Available tags for the Many-to-Many assignment checkboxes.
+        ViewData["AvailableTags"] = await _tagService.GetActiveAsync();
     }
 }

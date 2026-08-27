@@ -44,10 +44,11 @@ dotnet run
 ## الميزات المنفّذة
 
 ### قاعدة البيانات والعلاقات
-- **10 كيانات:** `ApplicationUser`, `Category`, `Brand`, `Product`, `ProductImage`, `Cart`, `CartItem`, `Order`, `OrderItem`, `Review`.
+- **12 كياناً:** `ApplicationUser`, `Category`, `Brand`, `Product`, `ProductImage`, `Tag`, `ProductTag`, `Cart`, `CartItem`, `Order`, `OrderItem`, `Review`.
 - **One-to-One:** `ApplicationUser` ↔ `Cart`.
 - **One-to-Many:** `Category`→`Product`, `Brand`→`Product`, `Product`→`ProductImage`, `Product`→`Review`, `User`→`Order`, `Order`→`OrderItem`, `Cart`→`CartItem`.
-- **Many-to-Many عبر كيان وسيط:** `Order`↔`Product` من خلال `OrderItem`، و`Cart`↔`Product` من خلال `CartItem` (يحملان الكمية والسعر).
+- **Many-to-Many (خالصة):** `Product` ↔ `Tag` من خلال جدول الوصل `ProductTag` بمفتاح مركّب (`ProductId`, `TagId`) وعمود إضافي `AssignedAt`.
+- **Many-to-Many مع بيانات إضافية:** `Order`↔`Product` من خلال `OrderItem`، و`Cart`↔`Product` من خلال `CartItem` (يحملان الكمية والسعر).
 - **Migrations جاهزة** في مجلد `Migrations/` لإنشاء القاعدة على أي جهاز جديد.
 - **سلوك حذف مدروس:** `Cascade` للتوابع، `Restrict` لحماية سجل الطلبات، `SetNull` للتصنيف/العلامة.
 
@@ -57,7 +58,7 @@ dotnet run
 - حماية منطقة الإدارة بـ `[Authorize(Roles = "Admin")]`، وصفحة `AccessDenied` مخصصة.
 
 ### البيانات الأولية (Seeding)
-`Services/SeedData.cs` — عملية **idempotent** تُنشئ: الأدوار، حسابي Admin/Customer، 8 تصنيفات، 5 علامات تجارية، 8 منتجات مع صور، طلب مكتمل، و3 مراجعات (لتعمل التقارير من أول تشغيل).
+`Services/SeedData.cs` — عملية **idempotent** تُنشئ: الأدوار، حسابي Admin/Customer، 8 تصنيفات، 5 علامات تجارية، 8 منتجات مع صور، **وسوماً مع روابطها في `ProductTags`**، طلباً مكتملاً، و3 مراجعات (لتعمل التقارير والتصفية بالوسوم من أول تشغيل). كل خطوة محميّة بفحص `AnyAsync()` فلا تتكرّر البيانات عند إعادة التشغيل.
 
 ### عمليات CRUD
 | الكيان | إنشاء | قراءة | تعديل | حذف |
@@ -65,7 +66,8 @@ dotnet run
 | Products | ✅ | ✅ | ✅ | ✅ (محمي إن وُجدت طلبات) |
 | Categories | ✅ | ✅ | ✅ | ✅ |
 | Brands | ✅ | ✅ | ✅ | ✅ |
-| Orders | ✅ (Checkout) | ✅ | ✅ (تحديث الحالة) | — |
+| Tags | ✅ | ✅ | ✅ | ✅ |
+| Orders | ✅ (Checkout) | ✅ | ✅ (تحديث الحالة) | ✅ (إلغاء منطقي Soft Delete) |
 | Reviews | ✅ | ✅ | ✅ | ✅ |
 | CartItems | ✅ | ✅ | ✅ | ✅ |
 
@@ -75,9 +77,23 @@ dotnet run
 - حذف الملف الفيزيائي عند حذف/استبدال الصورة (لا ملفات معلّقة)، مع حماية من Path Traversal.
 - ترقية صورة بديلة تلقائياً عند حذف الصورة الرئيسية.
 
+### إدارة الوسوم (Tags) وربطها بالمنتجات
+- CRUD كامل للوسوم في لوحة الإدارة، مع **اسم فريد** وعدّاد للمنتجات المرتبطة بكل وسم.
+- ربط الوسوم بالمنتج عبر مربّعات اختيار في نموذج الإضافة/التعديل، والوسوم الحالية محدَّدة مسبقاً عند التعديل.
+- المزامنة تُجرى بمقارنة الاختيارات المرسلة مع الصفوف الحالية في `ProductTags` (إضافة/إزالة فقط ما تغيّر) مع تجاهل أي معرّف غير موجود.
+- في المتجر: **تصفية حسب الوسم** عبر `Any()` على جدول الوصل، وشارات الوسوم على بطاقة المنتج وصفحة التفاصيل.
+
+### الطلبات والإلغاء المنطقي (Soft Delete)
+- دورة حياة الطلب: `Pending → Confirmed → Processing → Shipped → Delivered` أو `Cancelled`.
+- **لا حذف فعلي للطلبات:** الإلغاء يضبط الحالة على `Cancelled` ويُرجع الكميات إلى المخزون، مع بقاء الطلب وعناصره للتقارير.
+- التحقق من الملكية داخل طبقة الخدمات: العميل يلغي طلباته فقط، ومحاولة الوصول لطلب عميل آخر تُعيد `404`.
+- الطلبات المشحونة أو المسلَّمة لا تُلغى، وتحديث الحالة إلى `Cancelled` يستدعي نفس المسار فلا تُرجَع الكميات مرّتين.
+- التقارير تستثني الطلبات الملغاة من كل حسابات المبيعات.
+
 ### التصفية والاستعلامات (LINQ)
-- **Row-level:** `Where()` للبحث النصي والتصنيف والعلامة ونطاق السعر والحالات.
-- **Column-level:** `Select()` لإسقاط الأعمدة إلى ViewModels.
+- **Row-level:** `Where()` للبحث النصي والتصنيف والعلامة والوسم ونطاق السعر والتوفر.
+- **Column-level:** `Select()` لإسقاط الأعمدة إلى ViewModels في صفحات القوائم (بدون `Include`).
+- **Eager Loading:** `Include()` + `ThenInclude()` في صفحات التفاصيل (الصور، المراجعات→المستخدم، الوسوم→الوسم) لتفادي مشكلة N+1.
 - ترتيب متعدد، وترقيم صفحات يحفظ كل الفلاتر المختارة.
 
 ### التقارير
@@ -101,7 +117,7 @@ DarMirFurniture/
 ├── Migrations/                 # هجرات EF Core (InitialCreate + Snapshot)
 ├── Data/
 │   └── ApplicationDbContext.cs # DbSets + Fluent API للعلاقات
-├── Models/                     # الكيانات (10 كيانات)
+├── Models/                     # الكيانات (12 كياناً بما فيها Tag و ProductTag)
 ├── ViewModels/                 # نماذج العرض والفلاتر والتقارير
 ├── Services/                   # منطق الأعمال (Interface + Implementation) + SeedData
 ├── Controllers/                # Home, Products, Cart, Orders, Account
@@ -109,16 +125,25 @@ DarMirFurniture/
 ├── Views/                      # واجهة العميل + Shared partials
 ├── wwwroot/                    # css, js, uploads (صور المنتجات/التصنيفات/العلامات)
 └── Documentation/
+    ├── ProjectOverview.md      # النظرة العامة والمعمارية والأهداف ومجال المشكلة
     ├── ClassDiagram.md         # مخطط الفئات (Mermaid) + جدول العلاقات وسلوك الحذف
     ├── ClassDiagram.drawio     # النسخة القابلة للتحرير (draw.io)
-    └── UserGuide.md            # دليل المستخدم الكامل (تشغيل + عميل + مدير + مشكلات شائعة)
+    ├── UserGuide.md            # دليل المستخدم الكامل (تشغيل + عميل + مدير + مشكلات شائعة)
+    ├── TechnicalExplanation.md # شرح القرارات التقنية (العلاقات، الاستعلامات، الحماية، الإلغاء)
+    ├── TechnicalDiscussionQuestions.md # أسئلة وأجوبة المناقشة التقنية
+    ├── RequirementsCompliance.md       # مصفوفة مطابقة متطلبات التقييم
+    └── GitHubSetup.md          # خطوات رفع المشروع إلى GitHub
 ```
 
 ---
 
 ## التوثيق
 
+- **[Documentation/ProjectOverview.md](Documentation/ProjectOverview.md)** — النظرة العامة، المعمارية، الأهداف، مجال المشكلة، وقواعد العمل.
 - **[Documentation/UserGuide.md](Documentation/UserGuide.md)** — دليل التشغيل خطوة بخطوة، دليل العميل، دليل المدير، وحل المشكلات.
+- **[Documentation/TechnicalExplanation.md](Documentation/TechnicalExplanation.md)** — شرح القرارات التقنية: العلاقات، `Include`/`ThenInclude` مقابل `Select`، التصفية والترتيب والتقسيم، الحماية، رفع الملفات، والإلغاء المنطقي.
+- **[Documentation/TechnicalDiscussionQuestions.md](Documentation/TechnicalDiscussionQuestions.md)** — أسئلة وأجوبة المناقشة التقنية مع الإحالة إلى الكود.
+- **[Documentation/RequirementsCompliance.md](Documentation/RequirementsCompliance.md)** — مصفوفة مطابقة كل بند من متطلبات التقييم مع دليله في الكود.
 - **[Documentation/ClassDiagram.md](Documentation/ClassDiagram.md)** — مخطط الفئات والعلاقات وسلوك الحذف وطبقات التطبيق.
 - **Documentation/ClassDiagram.drawio** — يُفتح عبر <https://app.diagrams.net> أو إضافة Draw.io في VS Code.
 - **[Documentation/GitHubSetup.md](Documentation/GitHubSetup.md)** — خطوات رفع المشروع إلى GitHub (سطر الأوامر / Visual Studio / VS Code) وحل مشكلات الرفع.

@@ -35,7 +35,21 @@
                 <h6 class="fw-bold mb-3">Order Info</h6>
                 <p><strong>Order #:</strong> @Model.OrderNumber</p>
                 <p><strong>Date:</strong> @Model.OrderDate.ToString("MMM dd, yyyy HH:mm")</p>
-                <p><strong>Status:</strong> <span class="badge bg-secondary">@Model.Status</span></p>
+                <p><strong>Status:</strong>
+                    @{
+                        var statusClass = Model.Status switch
+                        {
+                            OrderStatus.Pending => "bg-warning text-dark",
+                            OrderStatus.Confirmed => "bg-info text-dark",
+                            OrderStatus.Processing => "bg-info",
+                            OrderStatus.Shipped => "bg-primary",
+                            OrderStatus.Delivered => "bg-success",
+                            OrderStatus.Cancelled => "bg-danger",
+                            _ => "bg-secondary"
+                        };
+                    }
+                    <span class="badge @statusClass">@Model.Status</span>
+                </p>
             </div>
         </div>
         <div class="card border-0 shadow-sm mb-3">
@@ -69,6 +83,23 @@
                     </select>
                     <button type="submit" class="btn btn-gold w-100">Update Status</button>
                 </form>
+
+                @if (Model.Status != OrderStatus.Cancelled
+                     && Model.Status != OrderStatus.Shipped
+                     && Model.Status != OrderStatus.Delivered)
+                {
+                    <hr />
+                    <form asp-action="Cancel" asp-route-id="@Model.Id" method="post"
+                          onsubmit="return confirm('Cancel this order? Stock will be restored and the order kept for reporting.')">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline-danger w-100">
+                            <i class="fas fa-times-circle me-1"></i>Cancel Order (Soft Delete)
+                        </button>
+                    </form>
+                    <small class="text-muted d-block mt-2">
+                        Orders are never hard-deleted so OrderItems history and reports stay valid.
+                    </small>
+                }
             </div>
         </div>
     </div>

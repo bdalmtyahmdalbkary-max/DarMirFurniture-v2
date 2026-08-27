@@ -1,0 +1,64 @@
+@model List<TagListItemViewModel>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Tags (@Model.Count)</h4>
+    <a asp-action="Create" class="btn btn-gold"><i class="fas fa-plus me-1"></i>Add Tag</a>
+</div>
+
+<div class="alert alert-info">
+    <i class="fas fa-info-circle me-2"></i>
+    Tags implement the Many-to-Many relationship with products through the
+    <strong>ProductTags</strong> junction table. Assign them from the product edit form.
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Description</th>
+                        <th class="text-center">Products</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var tag in Model)
+                    {
+                        <tr>
+                            <td><strong>@tag.Name</strong></td>
+                            <td>@(tag.Description?.Length > 50 ? tag.Description[..50] + "..." : tag.Description)</td>
+                            <td class="text-center">
+                                <span class="badge bg-primary">@tag.ProductCount</span>
+                            </td>
+                            <td>
+                                <span class="badge @(tag.IsActive ? "bg-success" : "bg-secondary")">
+                                    @(tag.IsActive ? "Active" : "Inactive")
+                                </span>
+                            </td>
+                            <td>@tag.CreatedAt.ToString("MMM dd, yyyy")</td>
+                            <td>
+                                <a asp-action="Edit" asp-route-id="@tag.Id" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                <form asp-action="Delete" asp-route-id="@tag.Id" method="post" class="d-inline"
+                                      onsubmit="return confirm('Delete this tag? It will be removed from all products.')">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (!Model.Any())
+        {
+            <p class="text-muted text-center mb-0">No tags yet. Create the first one.</p>
+        }
+    </div>
+</div>
